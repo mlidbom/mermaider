@@ -54,9 +54,12 @@ internal static class LightweightLayoutEngine
 		//   - state diagrams: state transitions are already spaced correctly without the bonus
 		var isStateDiagramEarly = graph.Nodes.Values.Any(n => n.Shape is Models.NodeShape.StateStart or Models.NodeShape.StateEnd);
 		var applyLabelMinLength = false;
+		var borderEnds = new SubgraphBorderEnds(graph);
 		for (var ei = 0; ei < graph.Edges.Count; ei++)
 		{
 			var edge = graph.Edges[ei];
+			var (source, sourceGroup) = borderEnds.EndFor(edge.Source, edge.Target, ei, layoutNodes);
+			var (target, targetGroup) = borderEnds.EndFor(edge.Target, edge.Source, ei, layoutNodes);
 
 			// Invisible edges (~~~) affect layout but are not drawn; treat them as zero-label layout edges
 			// so the target is placed below the source (matching mermaid.js behavior).
@@ -64,7 +67,7 @@ internal static class LightweightLayoutEngine
 			if (edge.Style == Models.EdgeStyle.Invisible)
 			{
 				layoutEdgeToOriginal.Add(ei);
-				layoutEdges.Add(new LayoutEdge(edge.Source, edge.Target, 0, 0, edge.MinLength));
+				layoutEdges.Add(new LayoutEdge(source, target, 0, 0, edge.MinLength));
 				continue;
 			}
 			var minLength = edge.MinLength;
@@ -78,14 +81,14 @@ internal static class LightweightLayoutEngine
 			}
 			layoutEdgeToOriginal.Add(ei);
 			_ = graph.SubgraphEdgeRedirections.TryGetValue(ei, out var redirection);
-			layoutEdges.Add(new LayoutEdge(edge.Source, edge.Target, labelW, labelH, minLength)
+			layoutEdges.Add(new LayoutEdge(source, target, labelW, labelH, minLength)
 			{
-				SourceGroup = redirection.SourceSubgraph,
-				TargetGroup = redirection.TargetSubgraph,
+				SourceGroup = redirection.SourceSubgraph ?? sourceGroup,
+				TargetGroup = redirection.TargetSubgraph ?? targetGroup,
 			});
 		}
 
-		var layoutSubgraphs = graph.Subgraphs.Select(MapSubgraph).ToList();
+		var layoutSubgraphs = graph.Subgraphs.Select(sg => MapSubgraph(sg, borderEnds)).ToList();
 
 		var direction = graph.Direction switch
 		{
@@ -119,6 +122,8 @@ internal static class LightweightLayoutEngine
 						out var tgtSg
 					) && srcSg == tgtSg
 				)
+					return 0.0;
+				if (borderEnds.SubgraphAround(e.Source) is not null || borderEnds.SubgraphAround(e.Target) is not null)
 					return 0.0;
 				return horizontal ? e.LabelWidth : e.LabelHeight;
 			})
@@ -154,10 +159,11 @@ internal static class LightweightLayoutEngine
 		{
 			throw new MermaidResourceLimitException(nameof(ResourceLimits.MaxRecursionDepth), 0, maxNodesAfterLayout, ex);
 		}
+		result = borderEnds.DrawOnToBorders(result, layoutEdges);
 		var positioned = MapResult(result, graph, strict, layoutEdgeToOriginal);
 
 		if (graph.SubgraphEdgeRedirections.Count > 0)
-			ClipSubgraphEdges(positioned, graph);
+			ClipSubgraphEdges(positioned, graph, result.Edges.Select(e => layoutEdgeToOriginal[e.OriginalIndex]).ToList());
 
 		if (graph.Notes.Count > 0)
 			positioned = AttachNotes(positioned, graph);
@@ -165,10 +171,10 @@ internal static class LightweightLayoutEngine
 		return positioned;
 	}
 
-	private static LayoutSubgraph MapSubgraph(MermaidSubgraph sg)
+	private static LayoutSubgraph MapSubgraph(MermaidSubgraph sg, SubgraphBorderEnds borderEnds)
 	{
 		RuntimeHelpers.EnsureSufficientExecutionStack();
-		return new(sg.Id, sg.Label, sg.NodeIds, sg.Children.Select(MapSubgraph).ToList());
+		return new(sg.Id, sg.Label, borderEnds.NodesAndPointsIn(sg), sg.Children.Select(c => MapSubgraph(c, borderEnds)).ToList());
 	}
 
 	// Returns nodeId → subgraphId for every node that belongs to a leaf-level subgraph.
@@ -311,7 +317,8 @@ internal static class LightweightLayoutEngine
 		return result;
 	}
 
-	private static void ClipSubgraphEdges(PositionedGraph positioned, MermaidGraph graph)
+	// Told by index: an edge redirected into a subgraph can have the same two ends as one that was written to that node
+	private static void ClipSubgraphEdges(PositionedGraph positioned, MermaidGraph graph, List<int> originalIndexes)
 	{
 		var groupLookup = new Dictionary<string, PositionedGroup>();
 		CollectGroups(positioned.Groups, groupLookup);
@@ -320,8 +327,11 @@ internal static class LightweightLayoutEngine
 		for (var i = 0; i < edges.Count; i++)
 		{
 			var e = edges[i];
-			var mIdx = FindOriginalEdgeIndex(e, graph);
-			if (mIdx < 0 || !graph.SubgraphEdgeRedirections.TryGetValue(mIdx, out var redir))
+			if (!graph.SubgraphEdgeRedirections.TryGetValue(originalIndexes[i], out var redir))
+				continue;
+			// a subgraph linked to itself loops at its border already, and where an edge ends on a subgraph itself, the router ended it there
+			var toItself = redir.SourceSubgraph is not null && redir.SourceSubgraph == redir.TargetSubgraph;
+			if (toItself || !graph.Nodes.ContainsKey(e.Source) || !graph.Nodes.ContainsKey(e.Target))
 				continue;
 
 			var pts = new List<Models.Point>(e.Points);
@@ -336,17 +346,6 @@ internal static class LightweightLayoutEngine
 			if (changed)
 				edges[i] = e with { Points = pts };
 		}
-	}
-
-	private static int FindOriginalEdgeIndex(PositionedEdge pe, MermaidGraph graph)
-	{
-		for (var i = 0; i < graph.Edges.Count; i++)
-		{
-			var me = graph.Edges[i];
-			if (me.Source == pe.Source && me.Target == pe.Target && me.Label == pe.Label)
-				return i;
-		}
-		return -1;
 	}
 
 	private static void CollectGroups(IReadOnlyList<PositionedGroup> groups, Dictionary<string, PositionedGroup> lookup)
@@ -367,23 +366,7 @@ internal static class LightweightLayoutEngine
 
 		if (clipStart)
 		{
-			for (var i = 0; i < points.Count - 1; i++)
-			{
-				var p0 = points[i];
-				var p1 = points[i + 1];
-				if (!IsInsideBox(p0, bx, by, bw, bh) && IsInsideBox(p1, bx, by, bw, bh))
-				{
-					var hit = IntersectSegmentRect(p0, p1, bx, by, bw, bh);
-					if (hit != null)
-					{
-						points.RemoveRange(i + 1, points.Count - i - 1);
-						points.Add(hit.Value);
-						return true;
-					}
-				}
-			}
-
-			// Fallback: source is inside the box — clip at the exit point
+			// Source is inside the box — clip at the exit point
 			for (var i = 0; i < points.Count - 1; i++)
 			{
 				var p0 = points[i];
@@ -402,22 +385,6 @@ internal static class LightweightLayoutEngine
 		}
 		else
 		{
-			for (var i = points.Count - 1; i > 0; i--)
-			{
-				var p0 = points[i - 1];
-				var p1 = points[i];
-				if (IsInsideBox(p0, bx, by, bw, bh) && !IsInsideBox(p1, bx, by, bw, bh))
-				{
-					var hit = IntersectSegmentRect(p0, p1, bx, by, bw, bh);
-					if (hit != null)
-					{
-						points.RemoveRange(0, i);
-						points.Insert(0, hit.Value);
-						return true;
-					}
-				}
-			}
-
 			// Target is inside the box — clip at box border from outside
 			for (var i = points.Count - 1; i > 0; i--)
 			{
