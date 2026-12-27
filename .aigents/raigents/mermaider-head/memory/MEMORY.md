@@ -1,0 +1,1 @@
+- [Known faults in sequence diagrams](known-faults-in-sequence-diagrams.md) — faults of upstream's that we know of and left alone, as our own diagrams don't run into them
