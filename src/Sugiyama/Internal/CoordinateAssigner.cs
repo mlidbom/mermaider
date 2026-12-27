@@ -13,7 +13,7 @@ namespace Sugiyama.Internal;
 /// </summary>
 internal static class CoordinateAssigner
 {
-	internal static void Run(GraphBuffer graph, double nodeSpacing, double layerSpacing, bool interLayerCompact = false)
+	internal static void Run(GraphBuffer graph, double nodeSpacing, double layerSpacing, bool interLayerCompact = false, CancellationToken ct = default)
 	{
 		AssignPrimaryAxis(graph, layerSpacing);
 		AssignSecondaryAxis(graph, nodeSpacing);
@@ -23,7 +23,7 @@ internal static class CoordinateAssigner
 			// BK BALANCED: produces the same X positions as ELK's bk.fixedAlignment=BALANCED,
 			// which is what mermaid.js uses. Replaces the Reingold-Tilford subtree-width +
 			// median-pull approach for ER diagrams.
-			BkCoordinateAssigner.Run(graph, nodeSpacing);
+			BkCoordinateAssigner.Run(graph, nodeSpacing, ct);
 			NormalizeX(graph);
 			return;
 		}

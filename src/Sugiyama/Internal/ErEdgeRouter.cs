@@ -11,7 +11,13 @@ internal static class ErEdgeRouter
 	internal const double Stub = 28;
 	private const double SnapTolerance = 14;
 
-	internal static List<EdgeRouter.RoutedEdge> Run(GraphBuffer graph, IReadOnlyList<LayoutEdge> inputEdges, bool useSideRouting, ISet<string>? shaped = null)
+	internal static List<EdgeRouter.RoutedEdge> Run(
+		GraphBuffer graph,
+		IReadOnlyList<LayoutEdge> inputEdges,
+		bool useSideRouting,
+		ISet<string>? shaped = null,
+		CancellationToken ct = default
+	)
 	{
 		var edges = graph.Edges;
 		var next = new Dictionary<(int From, int Orig), int>();
@@ -44,10 +50,10 @@ internal static class ErEdgeRouter
 			chains.Add(chain);
 		}
 
-		ReduceCrossingsByVariants(graph, results, chains, inputEdges, useSideRouting);
+		ReduceCrossingsByVariants(graph, results, chains, inputEdges, useSideRouting, ct);
 		SlotHorizontalRuns(graph, results);
 		RemoveTinyJogs(results);
-		StraightenLongRuns(graph, results, inputEdges, useSideRouting, shaped);
+		StraightenLongRuns(graph, results, inputEdges, useSideRouting, shaped, ct);
 		return results;
 	}
 
@@ -61,7 +67,8 @@ internal static class ErEdgeRouter
 		List<EdgeRouter.RoutedEdge> routes,
 		List<List<int>> chains,
 		IReadOnlyList<LayoutEdge> input,
-		bool horizontalFlow
+		bool horizontalFlow,
+		CancellationToken ct
 	)
 	{
 		bool Shares(int a, int b)
@@ -119,6 +126,7 @@ internal static class ErEdgeRouter
 			var improved = false;
 			for (var i = 0; i < routes.Count; i++)
 			{
+				ct.ThrowIfCancellationRequested();
 				if (chains[i].Count != 1 || routes[i].OriginalIndex >= input.Count)
 					continue;
 				var current = CrossingsOf(i, routes[i].Points);
@@ -160,7 +168,8 @@ internal static class ErEdgeRouter
 		List<EdgeRouter.RoutedEdge> routes,
 		IReadOnlyList<LayoutEdge> input,
 		bool horizontalFlow,
-		ISet<string>? shaped
+		ISet<string>? shaped,
+		CancellationToken ct
 	)
 	{
 		const double clear = 7;
@@ -388,6 +397,7 @@ internal static class ErEdgeRouter
 				var done = false;
 				for (var i = 1; i + 2 < pts.Count && !done; i++)
 				{
+					ct.ThrowIfCancellationRequested();
 					if (Math.Abs(pts[i].X - pts[i + 1].X) > 0.01 || Math.Abs(pts[i].Y - pts[i + 1].Y) < 1)
 						continue;
 					// onto an end's column, or onto the run before or after: the last two flatten a zigzag in the middle of a long line

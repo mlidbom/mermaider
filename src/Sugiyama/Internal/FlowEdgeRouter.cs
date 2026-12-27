@@ -92,7 +92,8 @@ internal static class FlowEdgeRouter
 		IReadOnlyList<Box> boxes,
 		IReadOnlyList<GroupBox> groups,
 		IReadOnlyList<RouteEdge> edges,
-		LayoutDirection direction
+		LayoutDirection direction,
+		CancellationToken ct = default
 	)
 	{
 		var climbers = new List<Plan>();
@@ -162,9 +163,10 @@ internal static class FlowEdgeRouter
 		{
 			foreach (var p in ordered)
 			{
+				ct.ThrowIfCancellationRequested();
 				if (segsOf.TryGetValue(p.Edge.Index, out var old))
 					_ = routed.RemoveAll(old.Contains);
-				var pts = Canonical(p, boxes, groups, routed) ?? (grid ??= new Grid(boxes, groups, plans)).Find(p, groups, routed) ?? Fallback(p);
+				var pts = Canonical(p, boxes, groups, routed) ?? (grid ??= new Grid(boxes, groups, plans, ct)).Find(p, groups, routed) ?? Fallback(p);
 				pts = Straighten(Simplify(pts), p, plans, groups);
 				polylines[p.Edge.Index] = pts;
 				var mine = new List<Seg>();
@@ -177,15 +179,18 @@ internal static class FlowEdgeRouter
 				break;
 		}
 		grid?.Release();
-		GoRoundWhereBetter(climbers, plans, polylines, routed, segsOf, boxes, groups, vertical);
+		GoRoundWhereBetter(climbers, plans, polylines, routed, segsOf, boxes, groups, vertical, ct);
 
 		foreach (var p in plans)
+		{
+			ct.ThrowIfCancellationRequested();
 			polylines[p.Edge.Index] = ReduceBends(polylines[p.Edge.Index], p, boxes, groups);
+		}
 		foreach (var p in plans.Where(p => p.Fixed is not null))
 			polylines[p.Edge.Index] = Straighten(polylines[p.Edge.Index], p, plans, groups);
 		UniformJogs(plans, polylines, boxes, groups);
-		MinimiseTurns(plans, polylines, boxes, groups);
-		SeparateLanes(plans, polylines, boxes, groups);
+		MinimiseTurns(plans, polylines, boxes, groups, ct);
+		SeparateLanes(plans, polylines, boxes, groups, ct);
 
 		// labels are placed against the final routes: the passes above moved runs the search had laid down
 		var finalSegs = new List<Seg>();
@@ -197,6 +202,7 @@ internal static class FlowEdgeRouter
 
 		foreach (var p in plans)
 		{
+			ct.ThrowIfCancellationRequested();
 			var pts = polylines[p.Edge.Index];
 			var label = p.Edge.LabelW > 0
 				? PlaceLabel(pts, p.Edge, boxes, groups, placedLabels, finalSegs, p.Fixed is not null ? p.Edge.HintLabel : null)
@@ -223,7 +229,8 @@ internal static class FlowEdgeRouter
 		Dictionary<int, List<Seg>> segsOf,
 		IReadOnlyList<Box> boxes,
 		IReadOnlyList<GroupBox> groups,
-		bool vertical
+		bool vertical,
+		CancellationToken ct
 	)
 	{
 		const int perCrossing = 4;
@@ -250,9 +257,10 @@ internal static class FlowEdgeRouter
 		static double Length(List<LayoutPoint> pts) =>
 			Enumerable.Range(0, pts.Count - 1).Sum(i => Math.Abs(pts[i + 1].X - pts[i].X) + Math.Abs(pts[i + 1].Y - pts[i].Y));
 
-		var grid = new Grid(boxes, groups, [.. plans, .. tries.Select(t => t.Round)]);
+		var grid = new Grid(boxes, groups, [.. plans, .. tries.Select(t => t.Round)], ct);
 		foreach (var (p, round) in tries)
 		{
+			ct.ThrowIfCancellationRequested();
 			var index = p.Edge.Index;
 			var current = polylines[index];
 			var others = segsOf.Where(kv => kv.Key != index).SelectMany(kv => kv.Value).Concat(routed.Except(segsOf.Values.SelectMany(v => v))).ToList();
@@ -287,7 +295,13 @@ internal static class FlowEdgeRouter
 		return Math.Max(0, MinEnd - first) + Math.Max(0, MinEnd - last);
 	}
 
-	private static void MinimiseTurns(List<Plan> plans, Dictionary<int, List<LayoutPoint>> polylines, IReadOnlyList<Box> boxes, IReadOnlyList<GroupBox> groups)
+	private static void MinimiseTurns(
+		List<Plan> plans,
+		Dictionary<int, List<LayoutPoint>> polylines,
+		IReadOnlyList<Box> boxes,
+		IReadOnlyList<GroupBox> groups,
+		CancellationToken ct
+	)
 	{
 		static (double X, double Y) Normal(int side) => side switch
 		{
@@ -416,6 +430,7 @@ internal static class FlowEdgeRouter
 			var bestCost = Cost(p.Edge.Index, current);
 			foreach (var raw in candidates)
 			{
+				ct.ThrowIfCancellationRequested();
 				var c = Simplify(raw);
 				if ((c.Count >= current.Count && !hidesTitle) || !Leaves(c[0], c[1], ns) || !Enters(c[^2], c[^1], nt))
 					continue;
@@ -457,7 +472,13 @@ internal static class FlowEdgeRouter
 	private const double TitleCost = 500;
 	private const double LaneShare = 28;
 
-	private static void SeparateLanes(List<Plan> plans, Dictionary<int, List<LayoutPoint>> polylines, IReadOnlyList<Box> boxes, IReadOnlyList<GroupBox> groups)
+	private static void SeparateLanes(
+		List<Plan> plans,
+		Dictionary<int, List<LayoutPoint>> polylines,
+		IReadOnlyList<Box> boxes,
+		IReadOnlyList<GroupBox> groups,
+		CancellationToken ct
+	)
 	{
 		static bool Horizontal(LayoutPoint a, LayoutPoint b) => Math.Abs(a.Y - b.Y) < 0.5 && Math.Abs(a.X - b.X) >= 0.5;
 
@@ -543,6 +564,7 @@ internal static class FlowEdgeRouter
 				// a clash on the first or last run (they belong to a port and cannot move) is cured by moving the channel next to it
 				for (var i = 0; i + 1 < pts.Count; i++)
 				{
+					ct.ThrowIfCancellationRequested();
 					if (!Clashes(p.Edge.Index, pts, i))
 						continue;
 					var m = i == 0 ? 1 : (i == pts.Count - 2 ? pts.Count - 3 : i);
@@ -2355,9 +2377,11 @@ internal static class FlowEdgeRouter
 		private readonly SegBuckets _parallelOnColumn; // vertical segments within RouteGap of column x
 		private readonly SegBuckets _crossingRow; // horizontal segments whose y falls in row interval [y, y+1]
 		private List<Seg> _routed = null!;
+		private readonly CancellationToken _ct;
 
-		internal Grid(IReadOnlyList<Box> boxes, IReadOnlyList<GroupBox> groups, List<Plan> plans)
+		internal Grid(IReadOnlyList<Box> boxes, IReadOnlyList<GroupBox> groups, List<Plan> plans, CancellationToken ct)
 		{
+			_ct = ct;
 			_allGroups = [.. groups];
 			var xs = new List<double>();
 			var ys = new List<double>();
@@ -2642,6 +2666,8 @@ internal static class FlowEdgeRouter
 			{
 				if (++pops > 400_000)
 					break;
+				if ((pops & 1023) == 0)
+					_ct.ThrowIfCancellationRequested();
 				var dir = cur % 5;
 				var cell = cur / 5;
 				var cx = cell / ny;

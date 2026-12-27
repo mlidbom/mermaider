@@ -138,7 +138,13 @@ public static class SugiyamaLayout
 		);
 		if (tied is { Count: > 1 })
 			ChooseOrderByRoutedGeometry(buf, input, options, tied);
-		CoordinateAssigner.Run(buf, options.NodeSpacing, options.LayerSpacing, options.TightSourceLayering || options.BalancedPlacement);
+		CoordinateAssigner.Run(
+			buf,
+			options.NodeSpacing,
+			options.LayerSpacing,
+			options.TightSourceLayering || options.BalancedPlacement,
+			options.CancellationToken
+		);
 		if (!options.PortAwareLayout && !options.BalancedPlacement)
 			SpreadFanOutChildren(buf, options.NodeSpacing);
 
@@ -165,7 +171,8 @@ public static class SugiyamaLayout
 				buf,
 				input.Edges,
 				useSideRouting,
-				input.Nodes.Where(n => n.Outline != PortOutline.Rectangle).Select(n => n.Id).ToHashSet(StringComparer.Ordinal)
+				input.Nodes.Where(n => n.Outline != PortOutline.Rectangle).Select(n => n.Id).ToHashSet(StringComparer.Ordinal),
+				options.CancellationToken
 			)
 			: EdgeRouter.Run(buf, useSideRouting, input.Edges, options.StrictTopDownFanout, options.NaturalBackEdgeRouting, options.ForceBottomExitFanOut);
 
@@ -717,8 +724,8 @@ public static class SugiyamaLayout
 		{
 			options.CancellationToken.ThrowIfCancellationRequested();
 			CrossingMinimizer.ApplyOrder(buf, candidates[i]);
-			CoordinateAssigner.Run(buf, options.NodeSpacing, options.LayerSpacing, options.TightSourceLayering);
-			var routes = ErEdgeRouter.Run(buf, input.Edges, useSideRouting: false, shaped);
+			CoordinateAssigner.Run(buf, options.NodeSpacing, options.LayerSpacing, options.TightSourceLayering, options.CancellationToken);
+			var routes = ErEdgeRouter.Run(buf, input.Edges, useSideRouting: false, shaped, options.CancellationToken);
 			var crossings = ErEdgeRouter.CountCrossings(routes, input.Edges);
 			if (crossings >= bestCrossings)
 				continue;
@@ -1236,6 +1243,7 @@ public static class SugiyamaLayout
 
 	private static NestingGraphRanker.Group BuildNestingGroup(LayoutSubgraph sg, Dictionary<string, int> nodeIndex, HashSet<int> claimed)
 	{
+		RuntimeHelpers.EnsureSufficientExecutionStack();
 		var group = new NestingGraphRanker.Group();
 		foreach (var id in sg.NodeIds)
 		{

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Sugiyama.Internal;
 
 /// <summary>
@@ -37,7 +39,7 @@ internal static class BkCoordinateAssigner
 		internal HashSet<int> NoAlign = [];
 	}
 
-	internal static void Run(GraphBuffer graph, double nodeSpacing)
+	internal static void Run(GraphBuffer graph, double nodeSpacing, CancellationToken ct = default)
 	{
 		var lg = Build(graph);
 		ComputePortOffsets(lg);
@@ -85,7 +87,7 @@ internal static class BkCoordinateAssigner
 		// Median averaging can violate minimum separation; one sweep per layer restores it.
 		_ = EnforceSpacing(lg, x, nodeSpacing);
 
-		StraightenLongEdges(graph, lg, x, nodeSpacing);
+		StraightenLongEdges(graph, lg, x, nodeSpacing, ct);
 		EqualizeLabelColumns(graph, lg, x, nodeSpacing);
 		CenterSourcesOverChildren(graph, lg, x, nodeSpacing);
 		// Normalise so the leftmost graph node is at 0 (columns follow in the same frame).
@@ -116,7 +118,7 @@ internal static class BkCoordinateAssigner
 	/// draws zigzags. Move each chain onto one x (the median of its centres) whenever every member can move there without
 	/// violating the spacing to its layer neighbours.
 	/// </summary>
-	private static void StraightenLongEdges(GraphBuffer graph, Lg g, double[] x, double nodeSpacing)
+	private static void StraightenLongEdges(GraphBuffer graph, Lg g, double[] x, double nodeSpacing, CancellationToken ct)
 	{
 		var next = new Dictionary<(int From, int Orig), int>();
 		var starts = new List<int>();
@@ -187,6 +189,7 @@ internal static class BkCoordinateAssigner
 					var advanced = false;
 					for (var j = members.Count - 1; j > i; j--)
 					{
+						ct.ThrowIfCancellationRequested();
 						var run = members.GetRange(i, j - i + 1);
 						var centres = run.Select(m => x[m] + (g.W[m] / 2)).OrderBy(c => c).ToList();
 						if (centres[^1] - centres[0] < 0.5)
@@ -678,6 +681,8 @@ internal static class BkCoordinateAssigner
 		int v
 	)
 	{
+		// as deep as a layer is wide, at worst
+		RuntimeHelpers.EnsureSufficientExecutionStack();
 		placed[v] = true;
 
 		var minInner = 0.0;

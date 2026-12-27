@@ -165,7 +165,11 @@ internal static class LightweightLayoutEngine
 		return positioned;
 	}
 
-	private static LayoutSubgraph MapSubgraph(MermaidSubgraph sg) => new(sg.Id, sg.Label, sg.NodeIds, sg.Children.Select(MapSubgraph).ToList());
+	private static LayoutSubgraph MapSubgraph(MermaidSubgraph sg)
+	{
+		RuntimeHelpers.EnsureSufficientExecutionStack();
+		return new(sg.Id, sg.Label, sg.NodeIds, sg.Children.Select(MapSubgraph).ToList());
+	}
 
 	// Returns nodeId → subgraphId for every node that belongs to a leaf-level subgraph.
 	// Used to exclude intra-subgraph edge labels from the global layer-spacing calculation.

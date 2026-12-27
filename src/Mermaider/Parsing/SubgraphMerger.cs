@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Mermaider.Models;
 
 namespace Mermaider.Parsing;
@@ -35,13 +36,17 @@ internal static class SubgraphMerger
 		var children = groups.Values.ToLookup(g => g.Parent);
 		return Build(null);
 
-		List<MermaidSubgraph> Build(Group? parent) =>
-			children[parent].Select(g => g.First with { NodeIds = g.NodeIds, Children = Build(g), Direction = g.Direction }).ToList();
+		List<MermaidSubgraph> Build(Group? parent)
+		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
+			return children[parent].Select(g => g.First with { NodeIds = g.NodeIds, Children = Build(g), Direction = g.Direction }).ToList();
+		}
 	}
 
 	/// <summary>Whether any id came up more than once.</summary>
 	private static bool Collect(IReadOnlyList<MermaidSubgraph> subgraphs, Group? parent, Dictionary<string, Group> groups)
 	{
+		RuntimeHelpers.EnsureSufficientExecutionStack();
 		var repeated = false;
 		foreach (var sg in subgraphs)
 		{
