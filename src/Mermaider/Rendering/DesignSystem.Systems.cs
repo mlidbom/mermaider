@@ -357,11 +357,14 @@ internal sealed partial class DesignSystem
 				if (current.Length > 0)
 					result.Add(current);
 				current = word;
-				while (current.Length > 1 && TextMetrics.MeasureTextWidth(current, fontPx, weight) > maxWidth)
+				while (true)
 				{
-					var cut = current.Length - 1;
-					while (cut > 1 && TextMetrics.MeasureTextWidth(current.AsSpan(0, cut), fontPx, weight) > maxWidth)
-						cut--;
+					// grows the piece that fits instead of shrinking the rest, so a word of thousands of characters does not take seconds
+					var cut = 1;
+					while (cut < current.Length && TextMetrics.MeasureTextWidth(current.AsSpan(0, cut + 1), fontPx, weight) <= maxWidth)
+						cut++;
+					if (cut == current.Length)
+						break;
 					result.Add(current[..cut]);
 					current = current[cut..];
 				}

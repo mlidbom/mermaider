@@ -256,6 +256,7 @@ var svg = MermaidRenderer.RenderSvg(input, new RenderOptions
 | `Border` | `string?` | unset | Optional outline for the same boxes, at the style's outline width (Tonal draws none). Lines follow it unless `Line` is set. No theme sets it |
 | `Font` | `string?` | `"Inter"` | Font family for all text |
 | `MonoFont` | `string?` | system stack | Monospace font for ER attribute types and Class member signatures |
+| `MeasureText` | `TextMeasurer?` | `null` | Function that measures how wide one line of text is, in px, in the font it is drawn with. Unset, widths are estimated |
 | `FontSize` | `string?` | `"1rem"` | Base font size (`--fs-m`). Accepts `px`, `rem`, `em`, and `%` units |
 | `FontSizeSmall` | `double?` | `0.875` | Ratio for small text (`--fs-s`) |
 | `FontSizeExtraSmall` | `double?` | `0.75` | Ratio for extra-small text (`--fs-xs`) |
@@ -291,6 +292,10 @@ var svg = MermaidRenderer.RenderSvg(input, new RenderOptions
 
 Generic CSS keywords (`monospace`, `sans-serif`, `serif`, etc.) are passed unquoted as required by CSS.
 Named fonts are automatically quoted: `'Courier New'`, `'JetBrains Mono'`, etc.
+
+Mermaider does not load fonts: it estimates how wide text is. If you know the font the SVG is drawn with, pass a function that
+measures it as `MeasureText`, so that boxes and labels fit their text exactly. See
+[Measured text](docs/theming/index.md#measured-text).
 
 ### Data palette
 

@@ -3,6 +3,7 @@ using System.Text;
 using Mermaider.Layout;
 using Mermaider.Models;
 using Mermaider.Parsing;
+using Mermaider.Text;
 using Mermaider.Theming;
 
 namespace Mermaider.Rendering;
@@ -41,6 +42,7 @@ internal static class MermaidRenderPipeline
 			var token = linkedCts?.Token ?? deadlineCts?.Token ?? ct;
 
 			using var culture = InvariantCultureScope.Enter();
+			using var measurer = TextMeasurerScope.Enter(options?.MeasureText);
 			token.ThrowIfCancellationRequested();
 
 			var prepared = DiagramPreparationStage.Prepare(text, options, limits, token);
@@ -90,6 +92,22 @@ internal static class MermaidRenderPipeline
 		}
 
 		public void Dispose() => CultureInfo.CurrentCulture = _previousCulture;
+	}
+
+	private readonly struct TextMeasurerScope : IDisposable
+	{
+		private readonly TextMeasurer? _previousMeasurer;
+
+		private TextMeasurerScope(TextMeasurer? previousMeasurer) => _previousMeasurer = previousMeasurer;
+
+		internal static TextMeasurerScope Enter(TextMeasurer? measurer)
+		{
+			var previousMeasurer = TextMetrics.Measurer;
+			TextMetrics.Measurer = measurer;
+			return new TextMeasurerScope(previousMeasurer);
+		}
+
+		public void Dispose() => TextMetrics.Measurer = _previousMeasurer;
 	}
 }
 

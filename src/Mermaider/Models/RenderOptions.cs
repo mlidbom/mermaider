@@ -51,6 +51,15 @@ public sealed record RenderOptions
 	public string? MonoFont { get; init; }
 
 	/// <summary>
+	/// Measures how wide one line of text is, in px, in the font it is drawn with, so that boxes and labels fit their text.
+	/// Called many times per diagram, on the thread that draws it, and concurrently when diagrams are drawn concurrently.
+	/// For a result that is not a width (negative, NaN or infinite) the width is estimated; an exception it throws surfaces as
+	/// the inner exception of a <see cref="MermaidRenderException"/>.
+	/// Monospace text is always estimated. Default: null (the width is estimated).
+	/// </summary>
+	public TextMeasurer? MeasureText { get; init; }
+
+	/// <summary>
 	/// Emit literal colours (<c>#RRGGBB</c>, <c>rgba()</c> for translucent ones) instead of CSS custom properties and
 	/// <c>color-mix()</c>, for renderers that are not browsers (Svg.Skia, SharpVectors, librsvg …). The SVG then no longer
 	/// follows CSS variables, so live theme switching is lost. Default: false.

@@ -247,6 +247,31 @@ var options = new RenderOptions
 
 `Font` defaults to `Inter`. `MonoFont` falls back to the system monospace stack when `null`. Font families must already be loaded in the host page: Mermaider does not embed web font `@import` rules in SVG output.
 
+## Measured text
+
+Mermaider does not load fonts, so it estimates how wide text is. In a font that is wider than the estimate, long text gets
+close to the ends of its label or crosses them. An application that knows the font can measure the text instead, here with SkiaSharp:
+
+```csharp
+var options = new RenderOptions
+{
+    Font        = "Segoe UI",
+    MeasureText = (text, fontSize, fontWeight) =>
+    {
+        using var typeface = SKTypeface.FromFamilyName("Segoe UI", fontWeight, (int)SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+        using var font = new SKFont(typeface, (float)fontSize);
+        return font.MeasureText(text);
+    },
+};
+```
+
+- The function gets one line of text, the font size in px and the CSS weight, and returns the width in px.
+- Measure with the face the SVG is drawn with. Segoe UI has no weight 500, for example, and a renderer may draw it semibold.
+- It is called many times per diagram, on the thread that draws it, so it should be fast. Diagrams that are drawn at the same time may call it at the same time.
+- For a result that is not a width (negative, NaN or infinite) the width is estimated. An exception it throws surfaces as the
+  inner exception of a `MermaidRenderException`.
+- Monospace text is always estimated, at 0.6 em per character.
+
 ## Font scale
 
 The type scale is derived from `FontSize` (default `1rem`) via fixed ratios you can override:
