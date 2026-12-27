@@ -1,4 +1,5 @@
-# Our fork's own workflow. Upstream's are turned off in the settings of the fork on GitHub, and their files are left as they are.
+# Our fork's own workflow. Upstream's can't run here, though their files are left as they are: the fork's settings on GitHub allow only
+# actions of GitHub's and of mlidbom's, and each of upstream's workflows uses others. On a push to main, theirs would publish.
 # Builds and tests every push, and publishes the packages Sugiyama and Mermaider to https://nuget.compze.net/index.json when a tag of
 # our own is pushed: upstream's latest version raised by one, and -compze.N, such as 0.20.3-compze.1.
 name: Compze
