@@ -1,0 +1,64 @@
+# Our fork's own workflow. Upstream's are turned off in the settings of the fork on GitHub, and their files are left as they are.
+# Builds and tests every push, and publishes the packages Sugiyama and Mermaider to https://nuget.compze.net/index.json when a tag of
+# our own is pushed: upstream's latest version raised by one, and -compze.N, such as 0.20.3-compze.1.
+name: Compze
+
+on:
+  push:
+    branches: ['**']
+    tags: ['*-compze.*']
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer takes the version from the tags
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test Sugiyama
+        run: dotnet test --project tests/Sugiyama.Tests --configuration Release
+
+      - name: Test Mermaider
+        run: dotnet test --project tests/Mermaider.Tests --configuration Release
+
+      # Mermaider depends on Sugiyama in the very same version, so they are always published together.
+      - name: Pack
+        run: |
+          dotnet pack src/Sugiyama --configuration Release --output packages
+          dotnet pack src/Mermaider --configuration Release --output packages
+
+      - name: See that the packages have the version of the tag
+        if: github.ref_type == 'tag'
+        run: |
+          test -f "packages/Sugiyama.$GITHUB_REF_NAME.nupkg"
+          test -f "packages/Mermaider.$GITHUB_REF_NAME.nupkg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: packages/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    name: Publish to the Compze feed
+    if: github.ref_type == 'tag'
+    needs: build-and-test
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@1cb9ce40f2f24cf4eadf667a9ab8e50b4852a2b6
+    with:
+      artifact: packages
+    secrets:
+      feed-key: ${{ secrets.NUGET_FEED_KEY }}
