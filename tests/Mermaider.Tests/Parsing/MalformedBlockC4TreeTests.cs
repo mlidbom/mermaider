@@ -34,6 +34,7 @@ public class MalformedBlockC4TreeTests
 	[Arguments("treemap-beta\n\"Engineering\": 50\n\"Market\n\"Sales\": 15\n", 3, "quoted name is never closed", "closing")]
 	[Arguments("treemap-beta\n\"A\":\n", 2, "value after ':' is missing", "a non-negative number")]
 	[Arguments("treemap-beta\n\"A\": x\n", 2, "'x' is not a number", "a non-negative number")]
+	[Arguments("treemap-beta\n\"A\": ４86\n", 2, "'４86' is not a number", "a non-negative number")]
 	[Arguments("treemap-beta\n\"A\": -1\n", 2, "'-1' is not a number", "a non-negative number")]
 	[Arguments("treemap-beta\n\"A\" 1\n", 2, "unexpected text '1'", "': value'")]
 	[Arguments("treemap-beta\n\"A\": 1 junk\n", 2, "unexpected text 'junk'", "':::class'")]

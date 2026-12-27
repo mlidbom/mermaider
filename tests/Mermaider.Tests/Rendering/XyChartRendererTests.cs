@@ -149,4 +149,14 @@ public class XyChartRendererTests
 		// Quiet draws the same bars as paths rounded at the free end.
 		MermaidRenderer.RenderSvg(source).Should().Contain("<path d=\"M ");
 	}
+
+	[Test]
+	[Arguments("bar [-1E, 1E]")]
+	[Arguments("y-axis 1E --> 1E\nbar [1, 2]")]
+	public void Refuses_values_too_large_for_one_axis(string statements)
+	{
+		var act = () => MermaidRenderer.RenderSvg("xychart-beta\n" + statements.Replace("E", new string('0', 308)));
+
+		act.Should().Throw<MermaidParseException>().WithMessage("*too large*");
+	}
 }

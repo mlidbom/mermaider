@@ -26,17 +26,17 @@ internal static partial class XyChartParser
 	[GeneratedRegex(@"^(title|x-axis|y-axis|bar|line|box)(?=[\s\[]|$)", RegexOptions.IgnoreCase, TimeoutMs)]
 	private static partial Regex KeywordPattern();
 
-	[GeneratedRegex(@"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex NumberPattern();
 
 	// min --> max, with an optional title in front: "Revenue" 4000 --> 11000
-	[GeneratedRegex(@"^(?:(?:""[^""]*""\s*|(?:(?!-->).)+?\s+))?[+-]?(?:\d+(?:\.\d+)?|\.\d+)\s*-->\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^(?:(?:""[^""]*""\s*|(?:(?!-->).)+?\s+))?[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*-->\s*[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex RangePattern();
 
 	[GeneratedRegex(@"^([^\[\]]*?)\s*\[([^\[\]]*)\]$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex CategoriesPattern();
 
-	[GeneratedRegex(@"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s+""[^""]*"")?$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:\s+""[^""]*"")?$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex ValuePattern();
 
 	[GeneratedRegex(@"""[^""]*""", RegexOptions.None, TimeoutMs)]

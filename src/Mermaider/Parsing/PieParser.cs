@@ -10,14 +10,14 @@ internal static partial class PieParser
 	[GeneratedRegex(@"^title\s+(.+)$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex TitlePattern();
 
-	[GeneratedRegex(@"^(?:""([^""]+)""|'([^']+)')\s*:\s*(\d+(?:\.\d+)?)$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^(?:""([^""]+)""|'([^']+)')\s*:\s*([0-9]+(?:\.[0-9]+)?)$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex SlicePattern();
 
 	// pie [showData] [title <text>], as Mermaid reads the opening line
 	[GeneratedRegex(@"^(?i:pie)(?:\s+showData)?(?:\s+title(?:\s+.*)?)?$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex HeaderPattern();
 
-	[GeneratedRegex(@"^\d+(?:\.\d+)?$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^[0-9]+(?:\.[0-9]+)?$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex NumberPattern();
 
 	internal static PieChart Parse(string[] lines, bool strict = true)

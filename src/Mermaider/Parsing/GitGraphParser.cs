@@ -11,7 +11,7 @@ internal static partial class GitGraphParser
 	[GeneratedRegex(@"^commit(?:\s+(.+))?$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex CommitPattern();
 
-	[GeneratedRegex(@"^branch\s+""?([^""\s]+)""?(?:\s+order:\s*(\d+))?$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^branch\s+""?([^""\s]+)""?(?:\s+order:\s*([0-9]+))?$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex BranchPattern();
 
 	[GeneratedRegex(@"^(?:checkout|switch)\s+""?([^""]+)""?$", RegexOptions.None, TimeoutMs)]
@@ -68,7 +68,13 @@ internal static partial class GitGraphParser
 			var branchMatch = BranchPattern().Match(line);
 			if (branchMatch.Success)
 			{
-				int? order = branchMatch.Groups[2].Success ? int.Parse(branchMatch.Groups[2].Value, CultureInfo.InvariantCulture) : null;
+				int? order = null;
+				if (branchMatch.Groups[2].Success)
+				{
+					if (!ParseDiagnostics.TryReadInt(branchMatch.Groups[2], line, "order", strict, out var number))
+						continue;
+					order = number;
+				}
 				actions.Add(new GitBranchAction(branchMatch.Groups[1].Value, order));
 				continue;
 			}

@@ -38,6 +38,8 @@ public class MalformedGanttJourneyTimelineGitKanbanTests
 	[Arguments("gitGraph\ncommit id: \"a\" foo\n", 2, "unexpected text 'foo'", "id:")]
 	[Arguments("gitGraph\nCommit\n", 2, "unrecognized statement 'Commit'", "'commit'")]
 	[Arguments("gitGraph\ncommit\nbranch b order:\n", 3, "'order:' has no number", "whole number")]
+	[Arguments("gitGraph\ncommit\nbranch b order: ４\n", 3, "'order:' has no number", "whole number")]
+	[Arguments("gitGraph\ncommit\nbranch b order: 99999999999\n", 3, "order '99999999999' is not a whole number between 0 and 2147483647", "whole number")]
 	[Arguments("gitGraph\ncommit\nbranch b c\n", 3, "unexpected text 'c'", "order")]
 	[Arguments("gitGraph\ncommit\nbranch main\n", 3, "branch 'main' already exists", "new branch name")]
 	[Arguments("gitGraph\ncommit\ncheckout nope\n", 3, "cannot checkout branch 'nope'", "an existing branch")]
@@ -120,6 +122,7 @@ public class MalformedGanttJourneyTimelineGitKanbanTests
 		JourneyParser.Parse(["journey", "Make tea", "Do: 3: Me"], strict: false).Sections.Should().ContainSingle();
 		TimelineParser.Parse(["timeline", "2020 :A", "2021 : B"], strict: false).Sections.Should().ContainSingle();
 		GitGraphParser.Parse(["gitGraph", "commit", "checkout nope", "foo"], strict: false).Actions.Should().HaveCount(2);
+		GitGraphParser.Parse(["gitGraph", "commit", "branch b order: ４", "branch c order: 99999999999"], strict: false).Actions.Should().ContainSingle();
 		KanbanParser.Parse(["kanban", "  Todo", "    task[Safe"], strict: false).Columns.Should().ContainSingle();
 
 		var strict = () => GanttParser.Parse(["gantt", "Task", "T : 1d"]);

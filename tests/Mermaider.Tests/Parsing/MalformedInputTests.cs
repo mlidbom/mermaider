@@ -17,6 +17,8 @@ public class MalformedInputTests
 	[Arguments("sequenceDiagram\n    Alice->>: Hello\n", 2, "has no target participant", "a participant")]
 	[Arguments("sequenceDiagram\n    Alice->>Bob\n", 2, "has no text", "message text")]
 	[Arguments("sequenceDiagram\n    Alice->>Bob: Hi\n    alt open\n    Bob->>Alice: Yo\n", 3, "'alt' block is never closed", "'end'")]
+	[Arguments("sequenceDiagram\n    autonumber ４\n", 2, "autonumber start '４' is not a whole number", "a whole number between")]
+	[Arguments("sequenceDiagram\n    autonumber 1 99999999999\n", 2, "autonumber step '99999999999' is not a whole number", "a whole number between")]
 	[Arguments("stateDiagram-v2\n    [*] -->\n", 2, "has no target state", "a state id")]
 	[Arguments("stateDiagram-v2\n    --> B\n", 2, "has no source state", "a state id")]
 	[Arguments("flowchart LR\n    subgraph one\n    A --> B\n", 2, "subgraph 'one' is never closed", "'end'")]
@@ -52,6 +54,7 @@ public class MalformedInputTests
 	[Arguments("flowchart LR\n    A[Unclosed --> B\n")]
 	[Arguments("flowchart LR\n    A -->\n")]
 	[Arguments("sequenceDiagram\n    Alice->>\n")]
+	[Arguments("sequenceDiagram\n    autonumber ４ 99999999999\n    Alice->>Bob: Hi\n")]
 	[Arguments("sequenceDiagram\n    Alice->>Bob: Hi\n    alt open\n    Bob->>Alice: Yo\n")]
 	[Arguments("stateDiagram-v2\n    [*] -->\n")]
 	public void Lenient_renders_what_it_can(string source) => MermaidRenderer.RenderSvg(source, Lenient).Should().StartWith("<svg");

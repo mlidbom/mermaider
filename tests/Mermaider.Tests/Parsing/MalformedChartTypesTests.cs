@@ -15,6 +15,7 @@ public class MalformedChartTypesTests
 	[Arguments("pie\n\"Dogs\" : 386\n\"Cats\"\n", 3, "slice 'Cats' has no value", "': <number>'")]
 	[Arguments("pie\n\"Dogs\" : 386\n\"Ca\n", 3, "slice label opened with \" is never closed", "a closing \"")]
 	[Arguments("pie\n\"Dogs\" : abc\n", 2, "value 'abc' of slice 'Dogs' is not a number", "a non-negative number")]
+	[Arguments("pie\n\"Dogs\" : ４86\n", 2, "value '４86' of slice 'Dogs' is not a number", "a non-negative number")]
 	[Arguments("pie\n\"Dogs\" : -1\n", 2, "value '-1' of slice 'Dogs' is not a number", "a non-negative number")]
 	[Arguments("pie\nDogs : 3\n", 2, "unexpected text 'Dogs : 3'", "a slice like")]
 	[Arguments("pie\nti\n\"Dogs\" : 3\n", 2, "unexpected text 'ti'", "title <text>")]
@@ -32,6 +33,7 @@ public class MalformedChartTypesTests
 	[Arguments("quadrantChart\nA: [0.5, 0.5] radius: x\n", 2, "radius 'x' is not a number", "radius: 12")]
 	[Arguments("xychart-beta\nbar [1, 2\n", 2, "values of the bar series are never closed", "']'")]
 	[Arguments("xychart-beta\nbar [1, x]\n", 2, "value 'x' of the bar series is not a number", "numbers such as")]
+	[Arguments("xychart-beta\nbar [1, ４]\n", 2, "value '４' of the bar series is not a number", "numbers such as")]
 	[Arguments("xychart-beta\nbar [1,, 2]\n", 2, "the bar series has an empty value", "a number between the commas")]
 	[Arguments("xychart-beta\nline\n", 2, "line series has no values", "values in square brackets")]
 	[Arguments("xychart-beta\nbar [1, 2] extra\n", 2, "unexpected text after the values of the bar series", "after ']'")]
@@ -46,6 +48,7 @@ public class MalformedChartTypesTests
 	[Arguments("radar-beta\naxis a, b\ncurve c{1, 2\n", 3, "values of curve 'c' are never closed", "'}'")]
 	[Arguments("radar-beta\naxis a, b\ncurve c\n", 3, "curve 'c' has no values", "braces")]
 	[Arguments("radar-beta\naxis a, b\ncurve c{1, x}\n", 3, "value 'x' of curve 'c' is not a non-negative number", "numbers such as")]
+	[Arguments("radar-beta\naxis a, b\ncurve c{1, ４}\n", 3, "value '４' of curve 'c' is not a non-negative number", "numbers such as")]
 	[Arguments("radar-beta\naxis a, b\ncurve c{a: 1}\n", 3, "curve 'c' has no value for axis 'b'", "a value for every axis")]
 	[Arguments("radar-beta\naxis a, b\ncurve c{a: 1, a: 2}\n", 3, "curve 'c' gives axis 'a' twice", "one value per axis")]
 	[Arguments("radar-beta\naxis a, b\ncurve c{a: 1, 2}\n", 3, "mixes plain values", "all 'axis: value'")]
@@ -54,6 +57,9 @@ public class MalformedChartTypesTests
 	[Arguments("radar-beta\naxis a[\"A\n", 2, "label of axis 'a' is never closed", "']'")]
 	[Arguments("radar-beta\naxis a, b,\n", 2, "axis list has an empty entry", "an axis id")]
 	[Arguments("radar-beta\naxis a, b\nmax x\n", 3, "max value 'x' is not a non-negative number", "max 100")]
+	[Arguments("radar-beta\naxis a, b\nmin ４\n", 3, "min value '４' is not a non-negative number", "min 100")]
+	[Arguments("radar-beta\naxis a, b\nticks ４\n", 3, "ticks value '４' is not a non-negative number", "ticks 5")]
+	[Arguments("radar-beta\naxis a, b\nticks 99999999999\n", 3, "ticks value '99999999999' is not a whole number between 0 and 2147483647", "a whole number")]
 	[Arguments("radar-beta\naxis a, b\ngraticule square\n", 3, "graticule 'square' is not a shape", "'circle' or 'polygon'")]
 	[Arguments("radar-beta\naxis a, b\nshowLegend maybe\n", 3, "showLegend 'maybe' is not true or false", "'true' or 'false'")]
 	[Arguments("radar-beta\naxis a, b\nfoo\n", 3, "unexpected text 'foo'", "'curve'")]
@@ -65,6 +71,7 @@ public class MalformedChartTypesTests
 	[Arguments("venn-beta\nset A[\"Front\n", 2, "label of set 'A' is never closed", "']'")]
 	[Arguments("venn-beta\nset A:\n", 2, "size of set 'A' has no value", "a number after ':'")]
 	[Arguments("venn-beta\nset A: big\n", 2, "size 'big' of set 'A' is not a number", "a number")]
+	[Arguments("venn-beta\nset A: ４\n", 2, "size '４' of set 'A' is not a number", "a number")]
 	[Arguments("venn-beta\nset\n", 2, "set has no set id", "'set'")]
 	[Arguments("venn-beta\nsets A\n", 2, "unexpected text 'sets A'", "'union <id>, <id>'")]
 	[Arguments("sankey-beta\nA,B\n", 2, "row has 2 fields", "'source,target,value'")]
@@ -82,6 +89,7 @@ public class MalformedChartTypesTests
 	[Arguments("packet-beta\n0-7:\n", 2, "field '0-7' has no label", "a quoted label")]
 	[Arguments("packet-beta\n0-7 \"Source\"\n", 2, "unexpected text", "a field like")]
 	[Arguments("packet-beta\n0-x: \"Source\"\n", 2, "'0-x' is not a bit or bit range", "'+16'")]
+	[Arguments("packet-beta\n0-４: \"Source\"\n", 2, "'0-４' is not a bit or bit range", "'+16'")]
 	[Arguments("packet-beta\n0-7: \"Source\"\n9-15: \"Port\"\n", 3, "field starts at bit 9, but the previous field ended at bit 7", "starting at bit 8")]
 	[Arguments("packet-beta\n0-7: \"Source\"\n4-10: \"Port\"\n", 3, "field starts at bit 4, but the previous field ended at bit 7", "starting at bit 8")]
 	[Arguments("packet-beta\n1-7: \"Source\"\n", 2, "the first field starts at bit 1", "starting at bit 0")]
@@ -193,6 +201,14 @@ public class MalformedChartTypesTests
 		var chart = PieParser.Parse(["pie", "\"Dogs\" : 3", "\"Cats\" :", "junk",], strict: false);
 
 		chart.Slices.Should().ContainSingle().Which.Label.Should().Be("Dogs");
+	}
+
+	[Test]
+	public void Lenient_charts_skip_numbers_with_digits_that_are_not_ascii_or_too_many()
+	{
+		PieParser.Parse(["pie", "\"Dogs\" : 3", "\"Cats\" : ４86",], strict: false).Slices.Should().ContainSingle();
+		VennParser.Parse(["venn-beta", "set A", "set B : ４",], strict: false).Sets.Should().ContainSingle();
+		RadarParser.Parse(["radar-beta", "axis a, b", "ticks ４", "ticks 99999999999",], strict: false).Ticks.Should().Be(5);
 	}
 
 	[Test]

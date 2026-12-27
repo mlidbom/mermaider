@@ -54,6 +54,10 @@ internal static class XyChartSvgRenderer
 			vMax += 1;
 		}
 
+		// a double can't say how far apart they are, or they are too large to be moved apart by 1
+		if (vMax - vMin == 0 || double.IsInfinity(vMax - vMin))
+			throw new MermaidParseException("The values of the xy chart are too large to be drawn on one axis.");
+
 		// left gutter: the labels on the left axis (values when vertical, categories when horizontal)
 		var leftLabelW = 0.0;
 		if (horizontal)
