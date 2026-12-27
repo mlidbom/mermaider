@@ -1,2 +1,3 @@
 - [Known faults in sequence diagrams](known-faults-in-sequence-diagrams.md) — faults of upstream's that we know of and left alone, as our own diagrams don't run into them
 - [Known faults with long text](known-faults-with-long-text.md) — bold text that wraps in flowcharts, and long rows of emoji: known, and left alone
+- [Mavalonia copies our list of fonts](mavalonia-copies-our-list-of-fonts.md) — tell mavalonia-head whenever `RenderConstants.SansStack` changes
