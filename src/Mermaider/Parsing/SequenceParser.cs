@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Mermaider.Models;
 using Mermaider.Text;
@@ -79,9 +78,12 @@ internal static partial class SequenceParser
 			var autoMatch = AutonumberPattern().Match(line);
 			if (autoMatch.Success)
 			{
-				autoNumber = autoMatch.Groups[1].Success ? int.Parse(autoMatch.Groups[1].Value, CultureInfo.InvariantCulture) : 1;
-				if (autoMatch.Groups[2].Success)
-					autoStep = int.Parse(autoMatch.Groups[2].Value, CultureInfo.InvariantCulture);
+				var (start, step) = (1, autoStep);
+				if (autoMatch.Groups[1].Success && !ParseDiagnostics.TryReadInt(autoMatch.Groups[1], line, "autonumber start", strict, out start))
+					continue;
+				if (autoMatch.Groups[2].Success && !ParseDiagnostics.TryReadInt(autoMatch.Groups[2], line, "autonumber step", strict, out step))
+					continue;
+				(autoNumber, autoStep) = (start, step);
 				continue;
 			}
 

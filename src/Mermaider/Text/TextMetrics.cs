@@ -98,5 +98,19 @@ internal static partial class TextMetrics
 		return new MultilineMetrics(maxWidth, lineCount * lineHeight, lineCount, lineHeight);
 	}
 
-	internal static double EstimateMonoTextWidth(ReadOnlySpan<char> text, double fontSize) => text.Length * fontSize * 0.6;
+	/// <summary>Monospace fonts lack full-width characters, so another font draws them, at the width they have there: as wide as the text is high.</summary>
+	internal static double EstimateMonoTextWidth(ReadOnlySpan<char> text, double fontSize)
+	{
+		var columns = 0;
+		var fullwidth = 0;
+		foreach (var c in text)
+		{
+			if (CharWidths.IsFullwidth(c))
+				fullwidth++;
+			else if (!CharWidths.IsCombiningMark(c))
+				columns++;
+		}
+
+		return (columns * fontSize * 0.6) + (fullwidth * fontSize);
+	}
 }

@@ -8,13 +8,13 @@ internal static partial class TreemapParser
 {
 	private const int TimeoutMs = 2000;
 
-	[GeneratedRegex(@"^""([^""]+)""\s*:\s*(\d+(?:\.\d+)?)\s*$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^""([^""]+)""\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex LeafPattern();
 
 	[GeneratedRegex(@"^""([^""]+)""\s*$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex SectionPattern();
 
-	[GeneratedRegex(@"^(?:\d[\d,]*(?:\.\d*)?|\.\d+)", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^(?:[0-9][0-9,]*(?:\.[0-9]*)?|\.[0-9]+)", RegexOptions.None, TimeoutMs)]
 	private static partial Regex ValuePattern();
 
 	[GeneratedRegex(@"^(?:title|accTitle|accDescr|classDef)(?:\s|:|$)", RegexOptions.None, TimeoutMs)]

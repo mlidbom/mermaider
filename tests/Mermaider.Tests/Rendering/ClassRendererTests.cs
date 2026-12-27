@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using AwesomeAssertions;
 
 namespace Mermaider.Tests.Rendering;
@@ -32,6 +34,18 @@ public class ClassRendererTests
 		svg.Should().Contain("class=\"class-node\"");
 		svg.Should().Contain("data-id=\"Animal\"");
 		svg.Should().Contain("data-id=\"Dog\"");
+	}
+
+	[Test]
+	public void The_name_of_a_member_begins_after_a_full_width_type()
+	{
+		var svg = MermaidRenderer.RenderSvg("classDiagram\nclass Order {\n+日本語の名前 注文\n}");
+
+		// six characters of 11 px (TypeRole.Meta), and the gap between the columns
+		X(svg, "注文").Should().BeGreaterThanOrEqualTo(X(svg, "日本語の名前") + (6 * 11) + 12);
+
+		static double X(string svg, string text) =>
+			double.Parse(Regex.Match(svg, $"<text x=\"([0-9.]+)\"[^>]*>{text}<").Groups[1].Value, CultureInfo.InvariantCulture);
 	}
 
 	[Test]

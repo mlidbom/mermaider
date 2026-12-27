@@ -16,10 +16,10 @@ internal static partial class PacketParser
 
 	// Range: 0-15: "Label"  |  single bit: 106: "Label"  |  bit-count: +16: "Label"
 	// A label is double- or single-quoted; a backslash escapes the next character.
-	[GeneratedRegex(@"^(?:\+\s*(\d+)|(\d+)(?:\s*-\s*(\d+))?)\s*:\s*(?:""((?:\\.|[^""\\])*)""|'((?:\\.|[^'\\])*)')\s*$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^(?:\+\s*([0-9]+)|([0-9]+)(?:\s*-\s*([0-9]+))?)\s*:\s*(?:""((?:\\.|[^""\\])*)""|'((?:\\.|[^'\\])*)')\s*$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex FieldPattern();
 
-	[GeneratedRegex(@"^(?:\+\s*\d+|\d+(?:\s*-\s*\d+)?)$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^(?:\+\s*[0-9]+|[0-9]+(?:\s*-\s*[0-9]+)?)$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex BitsPattern();
 
 	[GeneratedRegex(@"\\(.)", RegexOptions.None, TimeoutMs)]

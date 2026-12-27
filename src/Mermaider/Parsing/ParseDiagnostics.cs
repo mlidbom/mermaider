@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
 namespace Mermaider.Parsing;
 
 internal static class ParseDiagnostics
@@ -20,5 +23,24 @@ internal static class ParseDiagnostics
 				return ex.WithLine(i + 1);
 		}
 		return ex;
+	}
+
+	/// <summary>
+	/// Read digits that a pattern matched as an <see cref="int"/>. They may be too many for one, and <c>\d</c> also matches digits that
+	/// aren't ASCII: strict refuses those, lenient gets false and skips the statement.
+	/// </summary>
+	internal static bool TryReadInt(Group digits, string line, string what, bool strict, out int value)
+	{
+		if (int.TryParse(digits.Value, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+			return true;
+
+		if (strict)
+			throw new MermaidParseException(
+				$"{what} '{digits.Value}' is not a whole number between 0 and {int.MaxValue}",
+				line,
+				$"a whole number between 0 and {int.MaxValue}",
+				column: digits.Index + 1
+			);
+		return false;
 	}
 }

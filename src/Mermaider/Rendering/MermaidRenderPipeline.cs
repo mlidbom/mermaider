@@ -359,7 +359,9 @@ internal static class DiagramSvgStage
 				}
 			case DiagramType.Radar:
 				{
-					sb = RadarSvgRenderer.RenderToBuilder(RadarParser.Parse(lines, strictParse), context);
+					var parsed = RadarParser.Parse(lines, strictParse);
+					ResourceGuard.CheckElements(parsed.Ticks, limits);
+					sb = RadarSvgRenderer.RenderToBuilder(parsed, context);
 					break;
 				}
 			case DiagramType.Treemap:

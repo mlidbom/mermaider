@@ -128,6 +128,14 @@ public class ResourceLimitTests
 		act.Should().ThrowExactly<MermaidResourceLimitException>().Which.LimitName.Should().Be(nameof(ResourceLimits.MaxElements));
 	}
 
+	[Test]
+	public void Too_many_radar_ticks_are_rejected()
+	{
+		var act = () => MermaidRenderer.RenderSvg("radar-beta\n  axis a, b, c\n  curve x{1, 2, 3}\n  ticks 100000000");
+
+		act.Should().ThrowExactly<MermaidResourceLimitException>().Which.LimitName.Should().Be(nameof(ResourceLimits.MaxElements));
+	}
+
 	// ────────────────────────────────────────────────────────────────────────────
 	// 5. Recursion-depth caps
 	// ────────────────────────────────────────────────────────────────────────────

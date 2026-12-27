@@ -26,13 +26,13 @@ internal static partial class RadarParser
 	[GeneratedRegex(@"^(?:""([^""]+)""|(\S+?))\s*(?:\[\s*""([^""]*)""\s*\])?\s*\{(.+?)\}", RegexOptions.None, TimeoutMs)]
 	private static partial Regex CurveDetailPattern();
 
-	[GeneratedRegex(@"^max\s+(\d+(?:\.\d+)?)\s*$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^max\s+([0-9]+(?:\.[0-9]+)?)\s*$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex MaxPattern();
 
-	[GeneratedRegex(@"^min\s+(\d+(?:\.\d+)?)\s*$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^min\s+([0-9]+(?:\.[0-9]+)?)\s*$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex MinPattern();
 
-	[GeneratedRegex(@"^ticks\s+(\d+)(?:\.\d+)?\s*$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^ticks\s+([0-9]+)(?:\.[0-9]+)?\s*$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex TicksPattern();
 
 	[GeneratedRegex(@"^graticule\s+(circle|polygon)\s*$", RegexOptions.IgnoreCase, TimeoutMs)]
@@ -53,10 +53,10 @@ internal static partial class RadarParser
 	[GeneratedRegex(@"^([A-Za-z_][\w-]*)\s*(?:\[\s*""([^""]*)""\s*\])?\s*\{([^{}]*)\}$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex CurveEntryPattern();
 
-	[GeneratedRegex(@"^(?:([A-Za-z_][\w-]*)\s*:\s*)?(\d+(?:\.\d+)?)$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^(?:([A-Za-z_][\w-]*)\s*:\s*)?([0-9]+(?:\.[0-9]+)?)$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex ValuePattern();
 
-	[GeneratedRegex(@"^\d+(?:\.\d+)?$", RegexOptions.None, TimeoutMs)]
+	[GeneratedRegex(@"^[0-9]+(?:\.[0-9]+)?$", RegexOptions.None, TimeoutMs)]
 	private static partial Regex NumberPattern();
 
 	/// <summary>A curve as written: its values in order, each with the axis it names when written <c>axis: value</c>.</summary>
@@ -133,7 +133,8 @@ internal static partial class RadarParser
 			var ticksMatch = TicksPattern().Match(line);
 			if (ticksMatch.Success)
 			{
-				ticks = int.Parse(ticksMatch.Groups[1].Value, CultureInfo.InvariantCulture);
+				if (ParseDiagnostics.TryReadInt(ticksMatch.Groups[1], line, "ticks value", strict, out var number))
+					ticks = number;
 				continue;
 			}
 
