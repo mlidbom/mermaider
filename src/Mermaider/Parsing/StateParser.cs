@@ -370,6 +370,7 @@ internal static partial class StateParser
 			// nested composites are edge endpoints too, not only the top-level ones
 			var compositeMap = new Dictionary<string, MermaidSubgraph>();
 			AddComposites(subgraphs, compositeMap);
+			var contents = new SubgraphContents(subgraphs);
 
 			for (var i = 0; i < edges.Count; i++)
 			{
@@ -378,20 +379,29 @@ internal static partial class StateParser
 				var tgt = edge.Target;
 
 				if (compositeMap.TryGetValue(src, out var srcSg))
-					src = FindCompositeExitNode(srcSg, nodes) ?? src;
+					src = ResolveEnd(src, tgt, FindCompositeExitNode(srcSg, nodes));
 
 				if (compositeMap.TryGetValue(tgt, out var tgtSg))
-					tgt = FindCompositeEntryNode(tgtSg, nodes) ?? tgt;
-
-				// A composite with no state inside it has no entry or exit node: the edge ends on a state standing in for it
-				EnsureCompositeEndpointNode(nodes, compositeMap, src);
-				EnsureCompositeEndpointNode(nodes, compositeMap, tgt);
+					tgt = ResolveEnd(tgt, edge.Source, FindCompositeEntryNode(tgtSg, nodes));
 
 				if (src != edge.Source || tgt != edge.Target)
 				{
 					redirections[i] = (src != edge.Source ? edge.Source : null, tgt != edge.Target ? edge.Target : null);
 					edges[i] = new MermaidEdge(src, tgt, edge.Label, edge.Style, edge.HasArrowStart, edge.HasArrowEnd);
 				}
+			}
+
+			// The composite's own id when no node in it can stand for it: the layout ends the edge on the composite itself then
+			string ResolveEnd(string id, string otherEnd, string? node)
+			{
+				if (contents.Holds(id, otherEnd))
+					return id;
+				if (node is not null)
+					return contents.Holds(id, node) ? node : contents.FirstNodeIn(id) ?? id;
+				// A composite with no state inside it has no entry or exit node: the edge ends on a state standing in for it
+				if (!contents.Holds(otherEnd, id))
+					EnsureCompositeEndpointNode(nodes, compositeMap, id);
+				return id;
 			}
 		}
 

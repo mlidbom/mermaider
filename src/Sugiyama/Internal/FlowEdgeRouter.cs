@@ -110,6 +110,13 @@ internal static class FlowEdgeRouter
 				continue;
 			}
 
+			// a group linked to itself
+			if (e.SourceGroup is not null && e.SourceGroup == e.TargetGroup && groups.FirstOrDefault(g => g.Id == e.SourceGroup) is { } own)
+			{
+				results[e.Index] = SelfLoop(e, new Box(own.Id, own.X, own.Y, own.W, own.H, PortOutline.Rectangle));
+				continue;
+			}
+
 			s = GroupEnd(s, e.SourceGroup, e.Target, groups);
 			t = GroupEnd(t, e.TargetGroup, e.Source, groups);
 			if (ReferenceEquals(s, t))

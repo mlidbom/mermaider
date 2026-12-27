@@ -341,14 +341,14 @@ internal static partial class FlowchartParser
 		CollectSubgraphMap(subgraphs, subgraphMap);
 
 		var redirections = new Dictionary<int, (string? SourceSg, string? TargetSg)>();
+		var contents = new SubgraphContents(subgraphs);
+		var endpoints = new HashSet<string>(StringComparer.Ordinal);
+		var withoutNode = new HashSet<string>(StringComparer.Ordinal);
 		for (var e = 0; e < edges.Count; e++)
 		{
 			var edge = edges[e];
-			var src = ResolveSubgraphRef(edge.Source, subgraphMap);
-			var tgt = ResolveSubgraphRef(edge.Target, subgraphMap);
-			// An edge into a subgraph that holds only empty subgraphs ends on one with no node of its own
-			EnsureEndpointNode(nodes, subgraphMap, src);
-			EnsureEndpointNode(nodes, subgraphMap, tgt);
+			var src = ResolveEnd(edge.Source, edge.Target);
+			var tgt = ResolveEnd(edge.Target, edge.Source);
 
 			if (src != edge.Source || tgt != edge.Target)
 			{
@@ -357,13 +357,38 @@ internal static partial class FlowchartParser
 			}
 		}
 
-		var endpoints = new HashSet<string>(edges.SelectMany(e => new[] { e.Source, e.Target }), StringComparer.Ordinal);
+		// The node that stands for a subgraph in the layout. The subgraph's own id when none can: the other end is in the subgraph as
+		// well, or no node is, only names of subgraphs. The layout ends the edge on the subgraph itself then (SubgraphBorderEnds).
+		string ResolveEnd(string id, string otherEnd)
+		{
+			if (contents.Holds(id, otherEnd))
+				return id;
+			var end = ResolveSubgraphRef(id, subgraphMap);
+			// an empty subgraph is stood for by a node of its id, unless another one names it, as that would put the node in there
+			var isStandIn = subgraphMap.TryGetValue(end, out var sg)
+				? sg.NodeIds.Count == 0 && sg.Children.Count == 0 && !contents.IsNamedAsNode(end)
+				: end == id || contents.Holds(id, end);
+			if (!isStandIn)
+			{
+				if (contents.FirstNodeIn(id) is not { } node)
+				{
+					_ = withoutNode.Add(id);
+					return id;
+				}
+				end = node;
+			}
+			// An edge into a subgraph that holds only empty subgraphs ends on one with no node of its own
+			EnsureEndpointNode(nodes, subgraphMap, end);
+			_ = endpoints.Add(end);
+			return end;
+		}
+
 		foreach (var (sgId, sgDef) in subgraphMap)
 		{
 			if (endpoints.Contains(sgId))
 				continue;
 			// An empty subgraph has nothing to redirect an edge to, so the implicit node stays as the endpoint
-			if (sgDef.NodeIds.Count == 0 && sgDef.Children.Count == 0)
+			if (sgDef.NodeIds.Count == 0 && sgDef.Children.Count == 0 && !withoutNode.Contains(sgId))
 				continue;
 			if (nodes.TryGetValue(sgId, out var n) && n.Label == sgId && n.Shape == NodeShape.Rectangle)
 				_ = nodes.Remove(sgId);
@@ -721,7 +746,7 @@ internal static partial class FlowchartParser
 		var seen = new HashSet<string>(StringComparer.Ordinal);
 		while (sgMap.TryGetValue(id, out var sg))
 		{
-			// a subgraph with a node of its own id in it: the edge ends on that node
+			// subgraphs that name each other, or themselves
 			if (!seen.Add(id))
 				break;
 

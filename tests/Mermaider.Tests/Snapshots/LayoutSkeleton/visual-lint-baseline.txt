@@ -14,6 +14,7 @@ rfc-build-flow extra-bend 2
 rfc-build-flow jog-uniformity 1
 rfc-integration-pipeline extra-bend 2
 rfc-integration-pipeline jog-uniformity 1
+rfc-integration-pipeline balance 1
 db-flow-01-system extra-bend 6
 db-flow-01-system tiny-jog 1
 db-flow-01-system balance 1
