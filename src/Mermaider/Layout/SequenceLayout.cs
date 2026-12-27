@@ -27,6 +27,8 @@ internal static class SequenceLayout
 	private const double NoteFontSize = 14;
 	private const double NestingOffset = 4;
 	private const double BoxHeaderRoom = 16;
+	// on each side of a message's label pill, so that it covers neither the lifelines nor the arrowhead or number at the line's ends
+	private const double MessageLabelMargin = 12;
 
 	internal static PositionedSequenceDiagram Layout(SequenceDiagram diagram)
 	{
@@ -55,21 +57,18 @@ internal static class SequenceLayout
 			actorWidths[i] = Math.Max(textW + (ActorPadX * 2), 80);
 		}
 
+		var actorIndex = new Dictionary<string, int>(diagram.Actors.Count);
+		for (var i = 0; i < diagram.Actors.Count; i++)
+			actorIndex[diagram.Actors[i].Id] = i;
+
+		var actorGaps = ActorGaps(diagram, actorWidths, actorIndex);
 		var actorCenterX = new double[diagram.Actors.Count];
 		var currentX = Padding + (actorWidths[0] / 2);
 		for (var i = 0; i < diagram.Actors.Count; i++)
 		{
-			if (i > 0)
-			{
-				var minGap = Math.Max(ActorGap, ((actorWidths[i - 1] + actorWidths[i]) / 2) + 40);
-				currentX += minGap;
-			}
+			currentX += actorGaps[i];
 			actorCenterX[i] = currentX;
 		}
-
-		var actorIndex = new Dictionary<string, int>(diagram.Actors.Count);
-		for (var i = 0; i < diagram.Actors.Count; i++)
-			actorIndex[diagram.Actors[i].Id] = i;
 
 		// boxes put a header strip above the participants
 		var actorY = Padding + (diagram.Boxes.Count > 0 ? BoxHeaderRoom : 0);
@@ -476,5 +475,53 @@ internal static class SequenceLayout
 			Boxes = positionedBoxes,
 			DestroyMarkers = destroyMarkers,
 		};
+	}
+
+	/// <summary>
+	/// The distance from the centre of each participant to the one before it (0 for the first): room for both boxes, and for the
+	/// label pill of every message between the lifelines it runs between.
+	/// </summary>
+	private static double[] ActorGaps(SequenceDiagram diagram, double[] actorWidths, Dictionary<string, int> actorIndex)
+	{
+		var gaps = new double[actorWidths.Length];
+		for (var i = 1; i < gaps.Length; i++)
+			gaps[i] = Math.Max(ActorGap, ((actorWidths[i - 1] + actorWidths[i]) / 2) + 40);
+
+		// a message that creates a participant ends at the edge of its box instead of at its lifeline
+		var createdBoxRoom = new Dictionary<int, double>(diagram.Creates.Count);
+		foreach (var create in diagram.Creates)
+		{
+			if (actorIndex.TryGetValue(create.ActorId, out var created))
+				createdBoxRoom[create.AtMessageIndex] = actorWidths[created] / 2;
+		}
+
+		var widestBetween = new Dictionary<(int Left, int Right), double>();
+		for (var i = 0; i < diagram.Messages.Count; i++)
+		{
+			var msg = diagram.Messages[i];
+			_ = actorIndex.TryGetValue(msg.From, out var from);
+			_ = actorIndex.TryGetValue(msg.To, out var to);
+			if (from == to || msg.Label.Length == 0)
+				continue;
+
+			// an autonumber is measured with the label it is drawn apart from, which only leaves a little more room than needed
+			var textW = TextMetrics.MeasureMultiline(msg.Label.AsSpan(), DesignSystem.Px(TypeRole.Caption), RenderConstants.FontWeights.EdgeLabel).Width;
+			var width = DesignSystem.LabelBoxWidth(textW) + (MessageLabelMargin * 2) + createdBoxRoom.GetValueOrDefault(i);
+			var between = (Math.Min(from, to), Math.Max(from, to));
+			widestBetween[between] = Math.Max(width, widestBetween.GetValueOrDefault(between));
+		}
+
+		// neighbours first: a message past other participants then only adds what the messages between those have not made room for
+		foreach (var ((left, right), width) in widestBetween.OrderBy(b => b.Key.Right - b.Key.Left))
+		{
+			var missing = width;
+			for (var i = left + 1; i <= right; i++)
+				missing -= gaps[i];
+
+			for (var i = left + 1; missing > 0 && i <= right; i++)
+				gaps[i] += missing / (right - left);
+		}
+
+		return gaps;
 	}
 }

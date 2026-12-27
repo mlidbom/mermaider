@@ -1,4 +1,9 @@
 using AwesomeAssertions;
+using Mermaider.Layout;
+using Mermaider.Models;
+using Mermaider.Parsing;
+using Mermaider.Rendering;
+using Mermaider.Text;
 
 namespace Mermaider.Tests.Rendering;
 
@@ -196,4 +201,40 @@ public class SequenceRendererTests
 		svg.Should().NotContain("marker-end=");
 		svg.Should().MatchRegex("data-label=\"async lost\"[^\\n]*\\n[^\\n]*<line[^>]*/>\\n\\s*<path d=\"M[^\"]* M[^\"]*\"");
 	}
+
+	private const string LongLabel = "At the start: its rules, a list of its skills, a list of its memories";
+
+	[Test]
+	[Arguments("A->>B: " + LongLabel, "a message to the next participant")]
+	[Arguments("B-->>A: " + LongLabel, "a message to the previous participant")]
+	[Arguments("A->>C: " + LongLabel + ", and then " + LongLabel, "a message past a participant")]
+	[Arguments("autonumber\nA->>B: " + LongLabel, "a numbered message")]
+	[Arguments("A->>B: short\ncreate participant D\nC->>D: " + LongLabel, "a message that creates a participant and ends at its box")]
+	public void Long_messages_fit_between_their_participants(string messages, string what)
+	{
+		var positioned = Layout("participant A\nparticipant B\nparticipant C\n" + messages);
+
+		var message = positioned.Messages[^1];
+		LabelWidth(message).Should().BeLessThan(Math.Abs(message.X2 - message.X1), $"{what} is not cut off or drawn over a lifeline");
+	}
+
+	[Test]
+	public void Only_the_participants_of_a_long_message_move_apart()
+	{
+		var withShort = Layout("A->>B: Hi\nB->>C: Hi");
+		var withLong = Layout("A->>B: Hi\nB->>C: " + LongLabel);
+
+		Distance(withLong, 0, 1).Should().Be(Distance(withShort, 0, 1));
+		Distance(withLong, 1, 2).Should().BeGreaterThan(Distance(withShort, 1, 2));
+	}
+
+	[Test]
+	public void Short_messages_leave_the_participants_where_they_are() => Distance(Layout("A->>B: Hello Bob"), 0, 1).Should().Be(140);
+
+	private static PositionedSequenceDiagram Layout(string body) => SequenceLayout.Layout(SequenceParser.Parse(("sequenceDiagram\n" + body).Split('\n')));
+
+	private static double Distance(PositionedSequenceDiagram diagram, int first, int second) => diagram.Actors[second].X - diagram.Actors[first].X;
+
+	private static double LabelWidth(PositionedSequenceMessage message) =>
+		DesignSystem.LabelBoxWidth(TextMetrics.MeasureMultiline(message.Label.AsSpan(), DesignSystem.Px(TypeRole.Caption), 500).Width);
 }
