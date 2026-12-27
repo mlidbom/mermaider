@@ -27,6 +27,15 @@ public class TextMetricsTests
 	}
 
 	[Test]
+	[Arguments("Hello, World", 12 * 13 * 0.6)]
+	[Arguments("日本語", 3 * 13.0)]
+	[Arguments("ID日本", (2 * 13 * 0.6) + (2 * 13.0))]
+	[Arguments("e\u0301", 13 * 0.6)]
+	[Arguments("", 0.0)]
+	public void Mono_text_is_estimated_by_columns_with_full_width_characters_as_wide_as_high(string text, double expected) =>
+		TextMetrics.EstimateMonoTextWidth(text, 13).Should().Be(expected);
+
+	[Test]
 	public void MultilineReturnsCorrectLineCount()
 	{
 		var metrics = TextMetrics.MeasureMultiline("Hello\nWorld\nFoo".AsSpan(), 13, 500);

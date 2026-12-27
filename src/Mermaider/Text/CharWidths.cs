@@ -51,9 +51,9 @@ internal static class CharWidths
 		return 1.0;
 	}
 
-	private static bool IsCombiningMark(int code) =>
+	internal static bool IsCombiningMark(int code) =>
 		code is (>= 0x0300 and <= 0x036F) or (>= 0x1AB0 and <= 0x1AFF) or (>= 0x1DC0 and <= 0x1DFF) or (>= 0x20D0 and <= 0x20FF) or (>= 0xFE20 and <= 0xFE2F);
 
-	private static bool IsFullwidth(int code) =>
+	internal static bool IsFullwidth(int code) =>
 		code is (>= 0x1100 and <= 0x115F) or (>= 0x2E80 and <= 0x2EFF) or (>= 0x2F00 and <= 0x2FDF) or (>= 0x3000 and <= 0x303F) or (>= 0x3040 and <= 0x309F) or (>= 0x30A0 and <= 0x30FF) or (>= 0x3100 and <= 0x312F) or (>= 0x3130 and <= 0x318F) or (>= 0x3190 and <= 0x31FF) or (>= 0x3200 and <= 0x33FF) or (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF) or (>= 0xAC00 and <= 0xD7AF) or (>= 0xF900 and <= 0xFAFF) or (>= 0xFF00 and <= 0xFF60) or (>= 0xFFE0 and <= 0xFFE6) or >= 0x20000;
 }
