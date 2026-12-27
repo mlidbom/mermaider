@@ -190,7 +190,12 @@ internal static partial class ClassParser
 				if (strict && nsStatements == 0)
 					throw new MermaidParseException($"namespace '{currentNsName}' is empty", line, "at least one class inside the namespace", column: 1);
 
-				namespaces.Add(new ClassNamespace(currentNsName, currentNsClassIds!));
+				// Namespaces of the same name are one, as in Mermaid, and a class declared twice in it is in it once
+				var same = namespaces.FindIndex(n => n.Name == currentNsName);
+				if (same < 0)
+					namespaces.Add(new ClassNamespace(currentNsName, currentNsClassIds!.Distinct().ToList()));
+				else
+					namespaces[same] = new ClassNamespace(currentNsName, namespaces[same].ClassIds.Union(currentNsClassIds!).ToList());
 				currentNsName = null;
 				currentNsClassIds = null;
 				continue;

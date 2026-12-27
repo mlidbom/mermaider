@@ -192,6 +192,7 @@ internal static partial class FlowchartParser
 		var edgeStyles = new Dictionary<int, Dictionary<string, string>>();
 		IReadOnlyDictionary<string, string>? defaultEdgeStyle = null;
 		var subgraphStack = new Stack<(string Id, string Label, List<string> NodeIds, List<MermaidSubgraph> Children, Direction? Dir)>();
+		var subgraphNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
 		for (var i = 1; i < lines.Length; i++)
 		{
@@ -282,11 +283,18 @@ internal static partial class FlowchartParser
 				{
 					id = bracketMatch.Groups[1].Value;
 					label = MultilineUtils.NormalizeBrTags(bracketMatch.Groups[2].Value);
+					subgraphNames[id] = id;
 				}
 				else
 				{
 					label = MultilineUtils.NormalizeBrTags(rest);
 					id = Regex.Replace(rest.Replace(' ', '_'), @"[^\w]", "", RegexOptions.None, TimeSpan.FromSeconds(2));
+					// Different titles can come down to the same id, and in Mermaid every title with a space makes a subgraph of its own
+					var ownId = id;
+					for (var n = 2; subgraphNames.TryGetValue(ownId, out var name) && (name != rest || rest.Any(char.IsWhiteSpace)); n++)
+						ownId = $"{id}_{n}";
+					id = ownId;
+					subgraphNames[id] = rest;
 				}
 				subgraphStack.Push((id, label, [], [], null));
 				continue;
@@ -328,6 +336,7 @@ internal static partial class FlowchartParser
 			throw new MermaidParseException($"subgraph '{open.Id}' is never closed", $"subgraph {open.Label}", "'end' to close the subgraph");
 		}
 
+		subgraphs = SubgraphMerger.Merge(subgraphs);
 		var subgraphMap = new Dictionary<string, MermaidSubgraph>();
 		CollectSubgraphMap(subgraphs, subgraphMap);
 
@@ -348,8 +357,11 @@ internal static partial class FlowchartParser
 			}
 		}
 
+		var endpoints = new HashSet<string>(edges.SelectMany(e => new[] { e.Source, e.Target }), StringComparer.Ordinal);
 		foreach (var (sgId, sgDef) in subgraphMap)
 		{
+			if (endpoints.Contains(sgId))
+				continue;
 			// An empty subgraph has nothing to redirect an edge to, so the implicit node stays as the endpoint
 			if (sgDef.NodeIds.Count == 0 && sgDef.Children.Count == 0)
 				continue;
@@ -706,8 +718,13 @@ internal static partial class FlowchartParser
 
 	private static string ResolveSubgraphRef(string id, Dictionary<string, MermaidSubgraph> sgMap)
 	{
+		var seen = new HashSet<string>(StringComparer.Ordinal);
 		while (sgMap.TryGetValue(id, out var sg))
 		{
+			// a subgraph with a node of its own id in it: the edge ends on that node
+			if (!seen.Add(id))
+				break;
+
 			string? firstNonSg = null;
 			foreach (var child in sg.NodeIds)
 			{
