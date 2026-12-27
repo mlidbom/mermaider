@@ -199,6 +199,55 @@ public class SequenceSpecTests
 			.MatchSnapshot(SvgSnapshotFormat.Instance);
 
 	[Test]
+	public void Notes_in_a_row() =>
+		MermaidRenderer
+			.RenderSvg(
+				"""
+			sequenceDiagram
+			participant A
+			participant B
+			Note over A,B: Before the first message
+			Note right of A: Below it
+			A->>B: Hello
+			A->>A: To itself
+			Note right of A: One
+			Note over A: Two
+			Note over A,B: Three
+			B-->>A: Hi
+			"""
+			)
+			.Should()
+			.MatchSnapshot(SvgSnapshotFormat.Instance);
+
+	[Test]
+	public void Notes_at_the_edges_of_blocks() =>
+		MermaidRenderer
+			.RenderSvg(
+				"""
+			sequenceDiagram
+			participant A
+			participant B
+			Note over A,B: Before the frame
+			loop Every minute
+			Note over A,B: First in the frame
+			A->>B: Ping
+			alt Alive
+			Note over A,B: First in the nested frame
+			B-->>A: Pong
+			Note over A,B: Last in its section
+			else Dead
+			Note over A,B: Alone in its section
+			end
+			Note over A,B: Last in the frame
+			end
+			Note over A,B: After the frame
+			A->>B: Bye
+			"""
+			)
+			.Should()
+			.MatchSnapshot(SvgSnapshotFormat.Instance);
+
+	[Test]
 	public void Nested_blocks() =>
 		MermaidRenderer
 			.RenderSvg(

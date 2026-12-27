@@ -17,7 +17,8 @@ internal static class SequenceLayout
 	private const double BlockPadX = 10;
 	// room above the first message for the frame's keyword tab / condition and the message's own label pill
 	private const double BlockPadTop = 58;
-	private const double BlockPadBottom = 8;
+	// room below the last message of a frame
+	private const double BlockPadBottom = 20;
 	private const double BlockHeaderExtra = 46;
 	private const double DividerExtra = 36;
 	private const double NoteWidth = 120;
@@ -25,6 +26,9 @@ internal static class SequenceLayout
 	private const double NoteHPad = 14;
 	private const double NoteGap = 10;
 	private const double NoteFontSize = 14;
+	private const double NoteHeight = NoteFontSize + (NoteVPad * 2);
+	// a note that comes first in a frame or section starts where the label pill of a first message would
+	private const double FirstNoteLift = 24;
 	private const double NestingOffset = 4;
 	private const double BoxHeaderRoom = 16;
 	// on each side of a message's label pill, so that it covers neither the lifelines nor the arrowhead or number at the line's ends
@@ -98,29 +102,52 @@ internal static class SequenceLayout
 		var messageY = actorY + ActorHeight + HeaderGap;
 		var messages = new List<PositionedSequenceMessage>(diagram.Messages.Count);
 
-		var extraSpaceBefore = new Dictionary<int, double>();
+		var extraSpaceBefore = new Dictionary<SequencePlace, double>();
+		var blockEnds = new HashSet<SequencePlace>();
 		foreach (var block in diagram.Blocks)
 		{
-			_ = extraSpaceBefore.TryGetValue(block.StartIndex, out var prev);
-			extraSpaceBefore[block.StartIndex] = Math.Max(prev, BlockHeaderExtra);
+			_ = extraSpaceBefore.TryGetValue(block.Start, out var prev);
+			extraSpaceBefore[block.Start] = Math.Max(prev, BlockHeaderExtra);
 
 			foreach (var div in block.Dividers)
 			{
-				_ = extraSpaceBefore.TryGetValue(div.Index, out var prevDiv);
-				extraSpaceBefore[div.Index] = Math.Max(prevDiv, DividerExtra);
+				_ = extraSpaceBefore.TryGetValue(div.Place, out var prevDiv);
+				extraSpaceBefore[div.Place] = Math.Max(prevDiv, DividerExtra);
 			}
+
+			if (block.End != block.Start)
+				_ = blockEnds.Add(block.End);
 		}
 
-		var notesByAfterIndex = new Dictionary<int, List<int>>();
-		for (var ni = 0; ni < diagram.Notes.Count; ni++)
+		var noteYs = new List<double>(diagram.Notes.Count);
+		// the bottom of the last message or note, or of the participants before there is one
+		var contentBottom = actorY + ActorHeight;
+
+		bool IsNoteBefore(SequencePlace place) => place.Notes > 0 && diagram.Notes[place.Notes - 1].AfterIndex == place.Messages - 1;
+
+		bool IsNoteAfter(SequencePlace place) => place.Notes < diagram.Notes.Count && diagram.Notes[place.Notes].AfterIndex == place.Messages - 1;
+
+		// the line of the message after a place, or for a note the line of a message that would have its label there
+		double LineAfter(SequencePlace place) =>
+			IsNoteAfter(place) ? noteYs[place.Notes] + FirstNoteLift : place.Messages < messages.Count ? messages[place.Messages].Y : messageY;
+
+		double BlockBottom(SequencePlace end) =>
+			IsNoteBefore(end) ? noteYs[end.Notes - 1] + NoteHeight + NoteGap : messages[end.Messages - 1].Y + BlockPadBottom;
+
+		// notes go below one another, each in a band of its own, so none covers another, a message's label pill or a frame's edge
+		void AddNotesBefore(int msgIdx)
 		{
-			var afterIdx = diagram.Notes[ni].AfterIndex;
-			if (!notesByAfterIndex.TryGetValue(afterIdx, out var list))
+			while (noteYs.Count < diagram.Notes.Count && diagram.Notes[noteYs.Count].AfterIndex < msgIdx)
 			{
-				list = [];
-				notesByAfterIndex[afterIdx] = list;
+				var place = new SequencePlace(msgIdx, noteYs.Count);
+				if (extraSpaceBefore.TryGetValue(place, out var extra))
+					noteYs.Add(messageY + extra - FirstNoteLift);
+				else
+					noteYs.Add((blockEnds.Contains(place) ? Math.Max(contentBottom, BlockBottom(place)) : contentBottom) + NoteGap);
+
+				contentBottom = noteYs[^1] + NoteHeight;
+				messageY = contentBottom - NoteGap + MessageRowHeight;
 			}
-			list.Add(ni);
 		}
 
 		var activationStacks = new Dictionary<string, Stack<(double StartY, int Depth)>>();
@@ -133,7 +160,9 @@ internal static class SequenceLayout
 			_ = actorIndex.TryGetValue(msg.To, out var toIdx);
 			var isSelf = msg.From == msg.To;
 
-			if (extraSpaceBefore.TryGetValue(msgIdx, out var extra) && extra > 0)
+			AddNotesBefore(msgIdx);
+
+			if (extraSpaceBefore.TryGetValue(new SequencePlace(msgIdx, noteYs.Count), out var extra) && extra > 0)
 				messageY += extra;
 
 			messages.Add(new PositionedSequenceMessage
@@ -174,15 +203,11 @@ internal static class SequenceLayout
 				});
 			}
 
-			messageY += isSelf ? SelfMessageHeight + MessageRowHeight : MessageRowHeight;
-
-			if (notesByAfterIndex.TryGetValue(msgIdx, out var noteIndices))
-			{
-				// every note gets its own band below the message, so it never sits where the next message's label pill goes
-				var noteBand = noteIndices.Count > 0 ? NoteFontSize + (NoteVPad * 2) : 0;
-				messageY += noteBand;
-			}
+			contentBottom = messageY + (isSelf ? SelfMessageHeight : 0);
+			messageY = contentBottom + MessageRowHeight;
 		}
+
+		AddNotesBefore(diagram.Messages.Count);
 
 		foreach (var (actorId, stack) in activationStacks)
 		{
@@ -204,13 +229,21 @@ internal static class SequenceLayout
 		var blocks = new List<PositionedSequenceBlock>(diagram.Blocks.Count);
 		foreach (var block in diagram.Blocks)
 		{
-			var startMsg = block.StartIndex < messages.Count ? messages[block.StartIndex] : null;
-			var endMsg = block.EndIndex < messages.Count ? messages[block.EndIndex] : null;
-			var blockTop = (startMsg?.Y ?? messageY) - BlockPadTop;
-			var blockBottom = (endMsg?.Y ?? messageY) + BlockPadBottom + 12;
+			var blockTop = LineAfter(block.Start) - BlockPadTop;
+			var blockBottom = block.End == block.Start ? LineAfter(block.Start) + BlockPadBottom : BlockBottom(block.End);
 
 			var involvedActors = new HashSet<int>();
-			for (var mi = block.StartIndex; mi <= block.EndIndex; mi++)
+			// a frame with notes but no messages goes around the participants of its notes
+			var onlyNotes = block.End.Messages == block.Start.Messages && block.End.Notes > block.Start.Notes;
+			for (var ni = block.Start.Notes; onlyNotes && ni < block.End.Notes; ni++)
+			{
+				foreach (var aid in diagram.Notes[ni].ActorIds)
+				{
+					_ = actorIndex.TryGetValue(aid, out var ai);
+					_ = involvedActors.Add(ai);
+				}
+			}
+			for (var mi = block.StartIndex; !onlyNotes && mi <= block.EndIndex; mi++)
 			{
 				if (mi < diagram.Messages.Count)
 				{
@@ -256,11 +289,9 @@ internal static class SequenceLayout
 			var dividers = new List<PositionedBlockDivider>(block.Dividers.Count);
 			foreach (var d in block.Dividers)
 			{
-				var dMsg = d.Index < messages.Count ? messages[d.Index] : null;
-				var msgY = dMsg?.Y ?? messageY;
 				var offset = d.Label.Length > 0 ? 62.0 : 38.0;
 
-				dividers.Add(new PositionedBlockDivider(msgY - offset, d.Label));
+				dividers.Add(new PositionedBlockDivider(LineAfter(d.Place) - offset, d.Label));
 			}
 
 			blocks.Add(new PositionedSequenceBlock
@@ -276,15 +307,11 @@ internal static class SequenceLayout
 		}
 
 		var notes = new List<PositionedSequenceNote>(diagram.Notes.Count);
-		foreach (var note in diagram.Notes)
+		for (var ni = 0; ni < diagram.Notes.Count; ni++)
 		{
+			var note = diagram.Notes[ni];
 			var textW = TextMetrics.MeasureTextWidth(note.Text, NoteFontSize, RenderConstants.FontWeights.EdgeLabel) + (NoteHPad * 2);
 			var noteW = Math.Max(NoteWidth, textW);
-			var noteH = NoteFontSize + (NoteVPad * 2);
-
-			var refMsg = note.AfterIndex >= 0 && note.AfterIndex < messages.Count ? messages[note.AfterIndex] : null;
-			// a note after a self-message sits below its loop, not on top of the loop's label
-			var noteY = (refMsg?.Y ?? (actorY + ActorHeight)) + (refMsg?.IsSelf == true ? SelfMessageHeight : 0) + 10;
 
 			_ = actorIndex.TryGetValue(note.ActorIds[0], out var firstActorIdx);
 			double noteX;
@@ -317,12 +344,26 @@ internal static class SequenceLayout
 			{
 				Text = note.Text,
 				X = noteX,
-				Y = noteY,
+				Y = noteYs[ni],
 				Width = noteW,
-				Height = noteH,
+				Height = NoteHeight,
 				Position = note.Position,
 				Actors = note.ActorIds,
 			});
+		}
+
+		// a frame goes around its notes, also those wider than its participants or beside them
+		for (var bi = 0; bi < blocks.Count; bi++)
+		{
+			var left = blocks[bi].X;
+			var right = left + blocks[bi].Width;
+			for (var ni = diagram.Blocks[bi].Start.Notes; ni < diagram.Blocks[bi].End.Notes; ni++)
+			{
+				left = Math.Min(left, notes[ni].X - NoteGap);
+				right = Math.Max(right, notes[ni].X + notes[ni].Width + NoteGap);
+			}
+
+			blocks[bi] = blocks[bi] with { X = left, Width = right - left };
 		}
 
 		var diagramBottom = messageY + HeaderGap + ActorHeight + Padding;

@@ -62,7 +62,7 @@ internal static partial class SequenceParser
 		var blocks = new List<SequenceBlock>();
 		var notes = new List<SequenceNote>();
 		var actorIds = new HashSet<string>();
-		var blockStack = new Stack<(SequenceBlockType Type, string Label, int StartIndex, List<SequenceBlockDivider> Dividers)>();
+		var blockStack = new Stack<(SequenceBlockType Type, string Label, SequencePlace Start, List<SequenceBlockDivider> Dividers)>();
 		var boxes = new List<SequenceBox>();
 		var boxStack = new Stack<(string? Color, string Title, List<string> ActorIds)>();
 		var autoNumber = -1;
@@ -156,7 +156,7 @@ internal static partial class SequenceParser
 				var blockType = Enum.Parse<SequenceBlockType>(blockMatch.Groups[1].Value, ignoreCase: true);
 				var rawLabel = blockMatch.Groups[2].Success ? blockMatch.Groups[2].Value.Trim() : "";
 				var label = rawLabel.Length > 0 ? MultilineUtils.NormalizeBrTags(rawLabel) : "";
-				blockStack.Push((blockType, label, messages.Count, []));
+				blockStack.Push((blockType, label, new SequencePlace(messages.Count, notes.Count), []));
 				continue;
 			}
 
@@ -166,7 +166,7 @@ internal static partial class SequenceParser
 				var rawLabel = dividerMatch.Groups[2].Success ? dividerMatch.Groups[2].Value.Trim() : "";
 				var label = rawLabel.Length > 0 ? MultilineUtils.NormalizeBrTags(rawLabel) : "";
 				var current = blockStack.Peek();
-				current.Dividers.Add(new SequenceBlockDivider(messages.Count, label));
+				current.Dividers.Add(new SequenceBlockDivider(messages.Count, label) { Place = new SequencePlace(messages.Count, notes.Count) });
 				continue;
 			}
 
@@ -177,9 +177,11 @@ internal static partial class SequenceParser
 				{
 					Type = completed.Type,
 					Label = completed.Label,
-					StartIndex = completed.StartIndex,
-					EndIndex = Math.Max(messages.Count - 1, completed.StartIndex),
+					StartIndex = completed.Start.Messages,
+					EndIndex = Math.Max(messages.Count - 1, completed.Start.Messages),
 					Dividers = completed.Dividers,
+					Start = completed.Start,
+					End = new SequencePlace(messages.Count, notes.Count),
 				});
 				continue;
 			}

@@ -231,6 +231,93 @@ public class SequenceRendererTests
 	[Test]
 	public void Short_messages_leave_the_participants_where_they_are() => Distance(Layout("A->>B: Hello Bob"), 0, 1).Should().Be(140);
 
+	[Test]
+	[Arguments("Note over A,B: n\nA->>B: m", "a note before the first message")]
+	[Arguments("Note over A,B: n\nNote over A,B: n\nA->>B: m\nNote over A,B: n\nNote right of B: n\nNote left of A: n\nA->>B: m", "notes in a row")]
+	[Arguments("A->>A: m\nNote over A: n\nNote right of A: n\nA->>B: m", "notes after a message to oneself")]
+	[Arguments("loop L\nNote over A,B: n\nA->>B: m\nNote over A,B: n\nend\nNote over A,B: n\nA->>B: m", "notes first, last and after a frame")]
+	[Arguments("A->>B: m\nNote over A,B: n\nloop L\nNote over A,B: n\nA->>B: m\nend", "notes on both sides of the start of a frame")]
+	[Arguments("loop L\nA->>B: m\nend\nNote over A,B: n\nA->>B: m", "a note after a frame that ends with a message")]
+	[Arguments("loop L\nA->>B: m\nB->>B: m\nend\nNote over A,B: n\nA->>B: m", "a note after a frame that ends with a message to oneself")]
+	[Arguments("alt L\nA->>B: m\nNote over A,B: n\nelse L\nNote over A,B: n\nA->>B: m\nelse\nNote over A,B: n\nend\nA->>B: m", "notes at the edges of sections")]
+	[Arguments("A->>B: m\nopt L\nNote over A,B: n\nend\nA->>B: m\nopt L\nNote over B: n\nend", "frames with only a note")]
+	[Arguments("loop L\nNote over A,B: n\nalt L\nNote over A,B: n\nA->>B: m\nNote over A,B: n\nend\nNote over A,B: n\nend\nNote over A,B: n", "notes in nested frames")]
+	public void Notes_cover_no_message_frame_edge_or_other_note(string body, string what)
+	{
+		var positioned = Layout("participant A\nparticipant B\n" + body);
+
+		var bands = positioned.Notes.Select(n => (Top: n.Y, Bottom: n.Y + n.Height)).ToList();
+		// a message has its label pill above its line, and one to oneself has its loop below it
+		bands.AddRange(positioned.Messages.Select(m => m.IsSelf ? (m.Y, m.Y + 20) : (m.Y - 24, m.Y)));
+		foreach (var block in positioned.Blocks)
+		{
+			bands.Add((block.Y, block.Y + DesignSystem.FrameTabHeight));
+			bands.AddRange(block.Dividers.Select(d => (d.Y, d.Y + (d.Label.Length > 0 ? DesignSystem.FrameTabHeight : 0))));
+			bands.Add((block.Y + block.Height, block.Y + block.Height));
+		}
+
+		var sorted = bands.OrderBy(b => b.Top).ThenBy(b => b.Bottom).ToList();
+		for (var i = 1; i < sorted.Count; i++)
+			sorted[i].Top.Should().BeGreaterThanOrEqualTo(sorted[i - 1].Bottom, $"nothing overlaps with {what}");
+	}
+
+	[Test]
+	public void Notes_are_inside_the_frame_they_are_written_in()
+	{
+		var positioned = Layout(
+			"""
+			participant A
+			participant B
+			A->>B: Before
+			Note over A,B: out
+			loop Every minute
+			Note over A,B: in
+			A->>B: Ping
+			Note over A,B: in
+			end
+			Note over A,B: out
+			opt Only a note
+			Note over A,B: in
+			end
+			Note over A,B: out
+			"""
+		);
+
+		foreach (var note in positioned.Notes)
+		{
+			var isInside = positioned.Blocks.Any(b => note.Y > b.Y && note.Y + note.Height < b.Y + b.Height);
+			isInside.Should().Be(note.Text == "in");
+		}
+	}
+
+	[Test]
+	[Arguments("Note over B: A note that is wider than its participant\nA->>B: m", "a wide note")]
+	[Arguments("A->>B: m\nNote over B: A note that is wider than its participant\nA->>B: m", "a wide note between messages")]
+	[Arguments("A->>B: m\nNote right of B: n", "a note to the right of the last participant")]
+	[Arguments("Note left of A: n\nA->>B: m", "a note to the left of the first participant")]
+	[Arguments("Note over B: n", "a note alone in the frame")]
+	public void Frames_go_around_their_notes(string body, string what)
+	{
+		var positioned = Layout("participant A\nparticipant B\nloop Outer\nA->>B: m\nloop L\n" + body + "\nend\nend");
+
+		var note = positioned.Notes.Should().ContainSingle().Subject;
+		foreach (var block in positioned.Blocks)
+		{
+			block.X.Should().BeLessThan(note.X, $"the frame goes around {what}");
+			(block.X + block.Width).Should().BeGreaterThan(note.X + note.Width, $"the frame goes around {what}");
+		}
+	}
+
+	[Test]
+	public void A_frame_with_only_a_note_leaves_the_next_message_outside()
+	{
+		var positioned = Layout("A->>B: Before\nopt Only a note\nNote over A,B: n\nend\nA->>B: After");
+
+		var block = positioned.Blocks.Should().ContainSingle().Subject;
+		block.Y.Should().BeGreaterThan(positioned.Messages[0].Y);
+		(block.Y + block.Height).Should().BeLessThan(positioned.Messages[1].Y - 24, "the frame ends above the label pill of the next message");
+	}
+
 	private static PositionedSequenceDiagram Layout(string body) => SequenceLayout.Layout(SequenceParser.Parse(("sequenceDiagram\n" + body).Split('\n')));
 
 	private static double Distance(PositionedSequenceDiagram diagram, int first, int second) => diagram.Actors[second].X - diagram.Actors[first].X;

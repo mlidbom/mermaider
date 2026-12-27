@@ -51,6 +51,9 @@ public sealed record SequenceBlock
 	public required int StartIndex { get; init; }
 	public required int EndIndex { get; init; }
 	public required IReadOnlyList<SequenceBlockDivider> Dividers { get; init; }
+
+	internal SequencePlace Start { get; init; }
+	internal SequencePlace End { get; init; }
 }
 
 public enum SequenceBlockType
@@ -64,7 +67,16 @@ public enum SequenceBlockType
 	Rect
 }
 
-public readonly record struct SequenceBlockDivider(int Index, string Label);
+public readonly record struct SequenceBlockDivider(int Index, string Label)
+{
+	internal SequencePlace Place { get; init; }
+}
+
+/// <summary>
+/// A place between the messages and notes of a diagram: how many of each come before it. The indexes of blocks and dividers
+/// count only messages, so they don't tell whether a note next to a block's edge is inside the block.
+/// </summary>
+internal readonly record struct SequencePlace(int Messages, int Notes);
 
 public sealed record SequenceNote(IReadOnlyList<string> ActorIds, string Text, SequenceNotePosition Position, int AfterIndex);
 
