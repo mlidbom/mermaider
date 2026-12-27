@@ -359,6 +359,7 @@ internal static partial class StateParser
 		{
 			foreach (var nodeIds in compositeNodeIdLists)
 				_ = nodeIds.RemoveAll(compositeStateIds.Contains);
+			subgraphs = SubgraphMerger.Merge(subgraphs);
 		}
 
 		// Redirect edges that reference composite state IDs to their entry/exit nodes,
