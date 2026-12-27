@@ -70,11 +70,17 @@ public partial class MalformedInputFuzzTests
 	private static partial Regex NumberPattern();
 
 	/// <summary>Each number below the header of each seed, replaced by each of <see cref="AwkwardNumbers"/>.</summary>
-	private static IEnumerable<string> SeedsWithAwkwardNumbers() =>
-		from seed in Seeds
-		from Match number in NumberPattern().Matches(seed, seed.IndexOf('\n'))
-		from awkward in AwkwardNumbers
-		select seed[..number.Index] + awkward + seed[(number.Index + number.Length)..];
+	private static IEnumerable<string> SeedsWithAwkwardNumbers()
+	{
+		foreach (var seed in Seeds)
+		{
+			foreach (Match number in NumberPattern().Matches(seed, seed.IndexOf('\n')))
+			{
+				foreach (var awkward in AwkwardNumbers)
+					yield return seed[..number.Index] + awkward + seed[(number.Index + number.Length)..];
+			}
+		}
+	}
 
 	private static string Mutate(string seed, int line, int cut, int kind)
 	{
