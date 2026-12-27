@@ -52,7 +52,9 @@ public sealed record RenderOptions
 
 	/// <summary>
 	/// Measures how wide one line of text is, in px, in the font it is drawn with, so that boxes and labels fit their text.
-	/// Called many times per diagram, on the thread that draws it, and concurrently when diagrams are drawn concurrently.
+	/// Called only on the thread that draws the diagram, and only until the diagram is drawn: the calling thread for
+	/// <see cref="MermaidRenderer.RenderSvg"/>, a thread-pool thread for <c>RenderSvgAsync</c>. Diagrams that are drawn at the same
+	/// time on different threads call it at the same time. Called several times for each text, also again for the same one.
 	/// For a result that is not a width (negative, NaN or infinite) the width is estimated; an exception it throws surfaces as
 	/// the inner exception of a <see cref="MermaidRenderException"/>.
 	/// Monospace text is always estimated. Default: null (the width is estimated).

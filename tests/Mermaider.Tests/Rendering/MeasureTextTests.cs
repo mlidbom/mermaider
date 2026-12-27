@@ -68,6 +68,26 @@ public partial class MeasureTextTests
 	}
 
 	[Test]
+	[MethodDataSource(nameof(Diagrams))]
+	public void The_caller_measures_only_on_the_thread_that_draws(string source)
+	{
+		var threads = new System.Collections.Concurrent.ConcurrentBag<int>();
+		_ = MermaidRenderer.RenderSvg(
+			source,
+			new RenderOptions
+			{
+				MeasureText = (text, fontSize, _) =>
+				{
+					threads.Add(Environment.CurrentManagedThreadId);
+					return text.Length * fontSize * 0.5;
+				},
+			}
+		);
+
+		threads.Should().NotBeEmpty().And.OnlyContain(thread => thread == Environment.CurrentManagedThreadId);
+	}
+
+	[Test]
 	[Arguments(double.NaN)]
 	[Arguments(double.PositiveInfinity)]
 	[Arguments(double.NegativeInfinity)]

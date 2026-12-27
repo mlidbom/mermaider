@@ -267,7 +267,9 @@ var options = new RenderOptions
 
 - The function gets one line of text, the font size in px and the CSS weight, and returns the width in px.
 - Measure with the face the SVG is drawn with. Segoe UI has no weight 500, for example, and a renderer may draw it semibold.
-- It is called many times per diagram, on the thread that draws it, so it should be fast. Diagrams that are drawn at the same time may call it at the same time.
+- It is called several times for each text, also again for the same one, so it should be fast.
+- It is called only on the thread that draws the diagram, and only until the diagram is drawn: the calling thread for `RenderSvg`, a
+  thread-pool thread for `RenderSvgAsync`. Diagrams that are drawn at the same time on different threads call it at the same time.
 - For a result that is not a width (negative, NaN or infinite) the width is estimated. An exception it throws surfaces as the
   inner exception of a `MermaidRenderException`.
 - Monospace text is always estimated, at 0.6 em per character.

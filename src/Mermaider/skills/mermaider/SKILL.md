@@ -80,8 +80,9 @@ catch (MermaidParseException e) { /* bad syntax or a disallowed diagram type */ 
 - `RenderAscii` throws `NotSupportedException` for anything but flowchart, state and xychart, and
   `MermaidRenderer.Parse` returns a model only for flowchart and state.
 - `MermaidRenderer.SetLayoutProvider` is process-wide; for one call use `RenderOptions.LayoutProvider`.
-- `MeasureText` is called many times per diagram, and concurrently when diagrams are rendered concurrently. A result that is not
-  a width (negative, NaN, infinite) falls back to the estimate; an exception comes out as `MermaidRenderException`.
+- `MeasureText` is called many times per diagram, only on the thread that renders it, so concurrently when diagrams are rendered
+  concurrently. A result that is not a width (negative, NaN, infinite) falls back to the estimate; an exception comes out as
+  `MermaidRenderException`.
 - `RenderDeadline` (5 s by default) is cooperative, not a hard timer. `ResourceLimits.Unlimited` is for trusted input only.
 
 Docs: https://mermaider.nullean.net
