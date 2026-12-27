@@ -18,7 +18,7 @@ internal static class LightweightErLayoutEngine
 	private const double NodeSpacing = 20;
 	private const double LayerSpacing = 72;
 
-	internal static PositionedErDiagram Layout(ErDiagram diagram)
+	internal static PositionedErDiagram Layout(ErDiagram diagram, int maxNodesAfterLayout = int.MaxValue, CancellationToken ct = default)
 	{
 		if (diagram.Entities.Count == 0)
 			return new PositionedErDiagram { Width = 0, Height = 0, Entities = [], Relationships = [] };
@@ -89,6 +89,8 @@ internal static class LightweightErLayoutEngine
 				UseRealFirstTiebreaker = true,
 				PortAwareLayout = true,
 				CrossingRestarts = 160,
+				CancellationToken = ct,
+				MaxNodeCount = maxNodesAfterLayout,
 			}
 		);
 

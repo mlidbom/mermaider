@@ -87,7 +87,7 @@ internal static class RadarSvgRenderer
 			ds.AppendTitle(sb, DesignSystem.ChartPad, DesignSystem.ChartTitleCy, chart.Title!);
 
 		_ = sb.Append("\n<g class=\"radar-grid\">");
-		AppendGraticule(sb, ds, chart, n, cx, cy);
+		AppendGraticule(sb, ds, chart, n, cx, cy, context.Limits);
 		AppendAxes(sb, ds, chart, n, cx, cy);
 		_ = sb.Append("\n</g>");
 
@@ -116,11 +116,13 @@ internal static class RadarSvgRenderer
 
 	private static double Angle(int i, int n) => (2 * Math.PI * i / n) - (Math.PI / 2);
 
-	private static void AppendGraticule(StringBuilder sb, DesignSystem ds, RadarChart chart, int n, double cx, double cy)
+	private static void AppendGraticule(StringBuilder sb, DesignSystem ds, RadarChart chart, int n, double cx, double cy, ResourceLimits limits)
 	{
 		var ticks = Math.Max(1, chart.Ticks);
 		for (var t = 1; t <= ticks; t++)
 		{
+			// many ticks times many axes: stop here, not after gigabytes
+			ResourceGuard.CheckOutputLength(sb, limits);
 			var r = Radius * t / ticks;
 			_ = sb.Append("\n  ");
 			if (chart.Graticule == RadarGraticule.Circle)

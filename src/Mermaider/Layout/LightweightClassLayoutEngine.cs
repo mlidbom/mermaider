@@ -31,7 +31,7 @@ internal static class LightweightClassLayoutEngine
 
 	private const string LollipopSuffix = "__lollipop";
 
-	internal static PositionedClassDiagram Layout(ClassDiagram diagram)
+	internal static PositionedClassDiagram Layout(ClassDiagram diagram, int maxNodesAfterLayout = int.MaxValue, CancellationToken ct = default)
 	{
 		if (diagram.Classes.Count == 0)
 			return new PositionedClassDiagram { Width = 0, Height = 0, Classes = [], Relationships = [] };
@@ -118,6 +118,8 @@ internal static class LightweightClassLayoutEngine
 				LayerSpacing = diagram.Namespaces.Count > 0 ? NamespaceLayerSpacing : LayerSpacing,
 				NaturalBackEdgeRouting = true,
 				ForceBottomExitFanOut = true,
+				CancellationToken = ct,
+				MaxNodeCount = maxNodesAfterLayout,
 			}
 		);
 

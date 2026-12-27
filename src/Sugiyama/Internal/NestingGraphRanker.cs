@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Sugiyama.Internal;
 
 /// <summary>
@@ -81,6 +83,7 @@ internal static class NestingGraphRanker
 
 		void DfsDepth(Group g, int depth)
 		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
 			depthOfGroup[g] = depth;
 			if (depth > maxDepth)
 				maxDepth = depth;
@@ -118,6 +121,7 @@ internal static class NestingGraphRanker
 		// root edge, not just top-level ones.
 		(int Top, int Bottom) DfsBuild(Group g)
 		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
 			var top = nextIndex++;
 			var bottom = nextIndex++;
 			var depth = depthOfGroup[g];

@@ -43,7 +43,7 @@ internal static class RequirementSvgRenderer
 		}
 	}
 
-	internal static StringBuilder RenderToBuilder(RequirementDiagram diagram, SvgRenderContext context)
+	internal static StringBuilder RenderToBuilder(RequirementDiagram diagram, SvgRenderContext context, CancellationToken ct = default)
 	{
 		var sb = SharedStringBuilderPool.Instance.Get();
 		var ds = DesignSystem.For(context);
@@ -57,7 +57,7 @@ internal static class RequirementSvgRenderer
 			return sb;
 		}
 
-		var routes = LayoutBoxes(diagram, boxes, out var layoutW, out var layoutH);
+		var routes = LayoutBoxes(diagram, boxes, context.Limits.MaxNodesAfterLayout, ct, out var layoutW, out var layoutH);
 
 		var hasTitle = diagram.Title is { Length: > 0 };
 		var titleOffset = hasTitle ? TitleOffset : 0;
@@ -288,7 +288,14 @@ internal static class RequirementSvgRenderer
 	}
 
 	// The shared layered engine: relations flow from the source to the target, direction as declared.
-	private static List<Route> LayoutBoxes(RequirementDiagram diagram, Dictionary<string, Box> boxes, out double width, out double height)
+	private static List<Route> LayoutBoxes(
+		RequirementDiagram diagram,
+		Dictionary<string, Box> boxes,
+		int maxNodesAfterLayout,
+		CancellationToken ct,
+		out double width,
+		out double height
+	)
 	{
 		var nodes = boxes.Values.Select(b => new LayoutNode(b.Name, b.W, b.H)).ToList();
 		var relations = diagram.Relations.Where(r => boxes.ContainsKey(r.Source) && boxes.ContainsKey(r.Target)).ToList();
@@ -308,7 +315,15 @@ internal static class RequirementSvgRenderer
 		};
 		var result = HierarchicalLayout.Compute(
 			new LayoutGraph(direction, nodes, edges, []),
-			new LayoutOptions { Padding = Margin, NodeSpacing = GapY, LayerSpacing = GapX, NaturalBackEdgeRouting = true, }
+			new LayoutOptions
+			{
+				Padding = Margin,
+				NodeSpacing = GapY,
+				LayerSpacing = GapX,
+				NaturalBackEdgeRouting = true,
+				CancellationToken = ct,
+				MaxNodeCount = maxNodesAfterLayout,
+			}
 		);
 
 		foreach (var n in result.Nodes)

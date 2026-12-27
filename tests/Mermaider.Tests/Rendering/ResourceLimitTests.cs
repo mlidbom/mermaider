@@ -295,6 +295,79 @@ public class ResourceLimitTests
 		svg.Should().Contain("<svg");
 	}
 
+	[Test]
+	[Arguments("flowchart TD", "-->", "")]
+	[Arguments("stateDiagram-v2", "-->", "")]
+	[Arguments("classDiagram", "-->", "")]
+	[Arguments("erDiagram", "||--o{", " : x")]
+	[Arguments("requirementDiagram", "- satisfies ->", "")]
+	public async Task Deadline_stops_the_layout_of_every_type_that_is_drawn_as_a_graph(string header, string arrow, string tail)
+	{
+		// lays out for more than ten seconds when nothing stops it
+		var source = DenseGraph(header, arrow, tail, edges: 300);
+		var limits = new ResourceLimits { RenderDeadline = TimeSpan.FromMilliseconds(500) };
+
+		var act = async () => await Task.Run(() => MermaidRenderer.RenderSvg(source, new RenderOptions { Limits = limits })).WaitAsync(TimeSpan.FromSeconds(8));
+
+		await act.Should().ThrowAsync<OperationCanceledException>();
+	}
+
+	[Test]
+	[Arguments("classDiagram", "-->", "")]
+	[Arguments("erDiagram", "||--o{", " : x")]
+	[Arguments("requirementDiagram", "- satisfies ->", "")]
+	public void Too_many_nodes_after_layout_are_rejected_in_class_er_and_requirement_diagrams(string header, string arrow, string tail)
+	{
+		var act = () => MermaidRenderer.RenderSvg(DenseGraph(header, arrow, tail, edges: 2_500));
+
+		act.Should().ThrowExactly<MermaidResourceLimitException>().Which.LimitName.Should().Be(nameof(ResourceLimits.MaxNodesAfterLayout));
+	}
+
+	private static string DenseGraph(string header, string arrow, string tail, int edges)
+	{
+		const int nodes = 50;
+		var random = new Random(1);
+		var sb = new System.Text.StringBuilder(header + "\n");
+		for (var i = 0; i < nodes && header == "requirementDiagram"; i++)
+			sb.Append($"element N{i} {{\ntype: x\n}}\n");
+		for (var i = 0; i < edges; i++)
+			sb.Append($"N{random.Next(nodes)} {arrow} N{random.Next(nodes)}{tail}\n");
+		return sb.ToString();
+	}
+
+	[Test]
+	[Arguments("flowchart LR\n", "subgraph s{0}\n", "A --> B\n", "end\n")]
+	[Arguments("stateDiagram-v2\n", "state s{0} {\n", "a --> b\n", "}\n")]
+	[Arguments("C4Container\n", "Boundary(b{0}, \"B\") {\n", "Person(a, \"A\")\n", "}\n")]
+	[Arguments("architecture-beta\ngroup g0(cloud)[G]\n", "group g{1}(cloud)[G] in g{0}\n", "service a(server)[A] in g2000\n", "")]
+	public void Groups_nested_too_deeply_are_rejected_before_stack_overflow(string header, string open, string content, string close)
+	{
+		var levels = Enumerable.Range(0, 2_000).ToList();
+		var source = header + string.Concat(levels.Select(i => open.Replace("{0}", $"{i}").Replace("{1}", $"{i + 1}"))) + content + string.Concat(
+			levels.Select(_ => close)
+		);
+		Exception? thrown = null;
+
+		var thread = new Thread(
+			() =>
+			{
+				try
+				{
+					_ = MermaidRenderer.RenderSvg(source);
+				}
+				catch (Exception ex)
+				{
+					thrown = ex;
+				}
+			},
+			maxStackSize: 1024 * 1024
+		);
+		thread.Start();
+		thread.Join();
+
+		thrown.Should().BeOfType<MermaidResourceLimitException>().Which.LimitName.Should().Be(nameof(ResourceLimits.MaxRecursionDepth));
+	}
+
 	// ────────────────────────────────────────────────────────────────────────────
 	// 11. MermaidResourceLimitException inherits from MermaidParseException
 	// ────────────────────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using Mermaider.Models;
 using Mermaider.Text;
@@ -207,6 +208,7 @@ internal static class C4SvgRenderer
 			ref int ordinal
 		)
 		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
 			// Walk source order so Person → Boundary → System_Ext keeps left-to-right flow.
 			var cursorX = originX;
 			var cursorY = originY;

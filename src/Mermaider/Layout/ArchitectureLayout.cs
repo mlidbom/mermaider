@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Mermaider.Models;
 using Mermaider.Rendering;
 using Mermaider.Text;
@@ -320,6 +321,7 @@ internal static class ArchitectureLayout
 
 		Box ComputeBox(ArchitectureGroup group, HashSet<string> visiting)
 		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
 			if (computed.TryGetValue(group.Id, out var cached))
 				return cached;
 			if (!visiting.Add(group.Id))

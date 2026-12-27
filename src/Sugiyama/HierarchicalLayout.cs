@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Sugiyama.Internal;
 
 namespace Sugiyama;
@@ -41,6 +42,7 @@ public static class HierarchicalLayout
 
 		void Walk(LayoutSubgraph sg, List<string> prefix)
 		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
 			var path = new List<string>(prefix) { sg.Id };
 			foreach (var id in sg.NodeIds)
 			{
@@ -73,6 +75,7 @@ public static class HierarchicalLayout
 
 		Placed LayoutLevel(IReadOnlyList<string> levelPath, IEnumerable<string> ownNodes, IEnumerable<LayoutSubgraph> childSubs, bool isRoot)
 		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
 			var depth = levelPath.Count;
 			var itemNodes = new List<LayoutNode>();
 			var childPlaced = new Dictionary<string, Placed>(StringComparer.Ordinal);
@@ -384,7 +387,7 @@ public static class HierarchicalLayout
 			});
 		}
 
-		var routes = FlowEdgeRouter.Route(abs, groupBoxes, routeEdges, input.Direction);
+		var routes = FlowEdgeRouter.Route(abs, groupBoxes, routeEdges, input.Direction, options.CancellationToken);
 
 		// Bounds over everything that is drawn: nodes, subgraph boxes, route points and label pills. Content that sticks out
 		// to the left/top (a route hugging a node, a pill centred on it) shifts the whole drawing so nothing is clipped.

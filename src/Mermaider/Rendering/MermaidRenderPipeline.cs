@@ -61,6 +61,14 @@ internal static class MermaidRenderPipeline
 			{
 				throw ParseDiagnostics.Locate(ex, text);
 			}
+			catch (InvalidOperationException ex) when (ex.Message.Contains("MaxNodesAfterLayout"))
+			{
+				throw new MermaidResourceLimitException(nameof(ResourceLimits.MaxNodesAfterLayout), 0, limits.MaxNodesAfterLayout, ex);
+			}
+			catch (InsufficientExecutionStackException ex)
+			{
+				throw new MermaidResourceLimitException(nameof(ResourceLimits.MaxRecursionDepth), 0, limits.MaxRecursionDepth, ex);
+			}
 			catch (Exception ex) when (ex is not (MermaidParseException or MermaidSvgException or MermaidRenderException or OperationCanceledException or NotSupportedException))
 			{
 				throw new MermaidRenderException(prepared.DiagramType, ex);
@@ -325,7 +333,12 @@ internal static class DiagramSvgStage
 					var parsed = ClassParser.Parse(lines, strictParse);
 					ResourceGuard.CheckElements(parsed.Classes.Count + parsed.Relationships.Count, limits);
 					ct.ThrowIfCancellationRequested();
-					sb = ClassSvgRenderer.RenderToBuilder(provider.LayoutClass(parsed), context);
+					sb = ClassSvgRenderer.RenderToBuilder(
+						provider is DefaultLayoutProvider
+							? LightweightClassLayoutEngine.Layout(parsed, limits.MaxNodesAfterLayout, ct)
+							: provider.LayoutClass(parsed),
+						context
+					);
 					break;
 				}
 			case DiagramType.Er:
@@ -333,7 +346,12 @@ internal static class DiagramSvgStage
 					var parsed = ErParser.Parse(lines, strictParse);
 					ResourceGuard.CheckElements(parsed.Entities.Count + parsed.Relationships.Count, limits);
 					ct.ThrowIfCancellationRequested();
-					sb = ErSvgRenderer.RenderToBuilder(provider.LayoutEr(parsed), context);
+					sb = ErSvgRenderer.RenderToBuilder(
+						provider is DefaultLayoutProvider
+							? LightweightErLayoutEngine.Layout(parsed, limits.MaxNodesAfterLayout, ct)
+							: provider.LayoutEr(parsed),
+						context
+					);
 					break;
 				}
 			case DiagramType.Pie:
@@ -414,7 +432,7 @@ internal static class DiagramSvgStage
 				}
 			case DiagramType.Requirement:
 				{
-					sb = RequirementSvgRenderer.RenderToBuilder(RequirementParser.Parse(lines, strictParse), context);
+					sb = RequirementSvgRenderer.RenderToBuilder(RequirementParser.Parse(lines, strictParse), context, ct);
 					break;
 				}
 			case DiagramType.Packet:
