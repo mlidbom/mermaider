@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Mermaider.Models;
 using Mermaider.Parsing;
 
 namespace Mermaider.Tests.Parsing;
@@ -143,5 +144,13 @@ public class BlockParserTests
 		var diagram = BlockParser.Parse(["block-beta", "A B C", "A -- \"quoted\" --> B", "B -- bare --> C", "A -->|piped| C", "A --> C"]);
 
 		diagram.Edges.Select(e => e.Label).Should().Equal("quoted", "bare", "piped", null);
+	}
+
+	[Test]
+	public void A_label_after_the_first_mention_of_a_block_is_its_label()
+	{
+		var diagram = BlockParser.Parse(["block-beta", "columns 3", "A:2 B", "A(\"Later\")", "A"]);
+
+		diagram.Nodes.Should().Equal(new BlockNode("A", "Later", Rounded: true, Span: 2), new BlockNode("B", "B"));
 	}
 }

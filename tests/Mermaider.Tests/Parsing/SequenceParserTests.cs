@@ -161,4 +161,28 @@ public class SequenceParserTests
 		diagram.Notes[0].Position.Should().Be(SequenceNotePosition.Over);
 		diagram.Notes[0].ActorIds.Should().HaveCount(2);
 	}
+
+	[Test]
+	[Arguments("actor B as Bob", "Bob", SequenceActorType.Actor)]
+	[Arguments("participant B as Bob", "Bob", SequenceActorType.Participant)]
+	[Arguments("actor B", "B", SequenceActorType.Participant)]
+	public void An_alias_after_the_first_mention_of_a_participant_is_its_label(string line, string label, SequenceActorType type)
+	{
+		var lines = new[] { "sequenceDiagram", "A->>B: Hi", "B->>C: Hi", line, };
+
+		var diagram = SequenceParser.Parse(lines);
+
+		diagram.Actors.Select(a => a.Id).Should().Equal("A", "B", "C");
+		diagram.Actors[1].Should().Be(new SequenceActor("B", label, type));
+	}
+
+	[Test]
+	public void The_last_alias_of_a_participant_replaces_the_earlier_one()
+	{
+		var lines = new[] { "sequenceDiagram", "participant B as Bob", "participant B as Rob", "participant B", "A->>B: Hi", };
+
+		var diagram = SequenceParser.Parse(lines);
+
+		diagram.Actors.Select(a => a.Label).Should().Equal("Rob", "A");
+	}
 }

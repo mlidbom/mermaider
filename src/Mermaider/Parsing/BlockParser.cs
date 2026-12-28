@@ -158,7 +158,7 @@ internal static partial class BlockParser
 		var columns = 1;
 		var nodes = new List<BlockNode>();
 		var edges = new List<BlockEdge>();
-		var seenIds = new HashSet<string>(StringComparer.Ordinal);
+		var seenIds = new Dictionary<string, int>(StringComparer.Ordinal);
 
 		var header = HeaderPattern().Match(lines[0]);
 		if (header.Success && header.Groups[1].Success)
@@ -199,7 +199,7 @@ internal static partial class BlockParser
 		return new BlockDiagram { Title = title, Columns = columns, Nodes = nodes, Edges = edges, };
 	}
 
-	private static void ParseNodeLine(string line, List<BlockNode> nodes, HashSet<string> seenIds)
+	private static void ParseNodeLine(string line, List<BlockNode> nodes, Dictionary<string, int> seenIds)
 	{
 		var span = line.AsSpan();
 		var i = 0;
@@ -220,8 +220,14 @@ internal static partial class BlockParser
 				continue;
 			}
 
-			if (!seenIds.Add(id))
+			if (!seenIds.TryAdd(id, nodes.Count))
+			{
+				// A block with no label of its own yet gets the label and shape of a later line
+				var seen = nodes[seenIds[id]];
+				if (seen.Label == id && label != id)
+					nodes[seenIds[id]] = seen with { Label = label, Rounded = rounded };
 				continue;
+			}
 
 			nodes.Add(new BlockNode(id, label, rounded, Span: nodeSpan));
 		}

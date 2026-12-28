@@ -184,6 +184,7 @@ internal static partial class FlowchartParser
 		var direction = Enum.Parse<Direction>(headerMatch.Groups[1].Value.ToUpperInvariant());
 
 		var nodes = new Dictionary<string, MermaidNode>();
+		var relabelled = new Dictionary<string, MermaidNode>();
 		var edges = new List<MermaidEdge>();
 		var subgraphs = new List<MermaidSubgraph>();
 		var classDefs = new Dictionary<string, IReadOnlyDictionary<string, string>>();
@@ -327,7 +328,7 @@ internal static partial class FlowchartParser
 				continue;
 			}
 
-			ParseEdgeLine(line, nodes, edges, classAssignments, subgraphStack, strict);
+			ParseEdgeLine(line, nodes, relabelled, edges, classAssignments, subgraphStack, strict);
 		}
 
 		if (strict && subgraphStack.Count > 0)
@@ -339,6 +340,14 @@ internal static partial class FlowchartParser
 		subgraphs = SubgraphMerger.Merge(subgraphs);
 		var subgraphMap = new Dictionary<string, MermaidSubgraph>();
 		CollectSubgraphMap(subgraphs, subgraphMap);
+
+		// As in Mermaid, the last label and shape of a node are the ones it has, but its place is that of its first mention.
+		// The id of a subgraph means the subgraph, which has a title of its own.
+		foreach (var (id, node) in relabelled)
+		{
+			if (!subgraphMap.ContainsKey(id))
+				nodes[id] = node;
+		}
 
 		var redirections = new Dictionary<int, (string? SourceSg, string? TargetSg)>();
 		var contents = new SubgraphContents(subgraphs);
@@ -450,6 +459,7 @@ internal static partial class FlowchartParser
 	private static void ParseEdgeLine(
 		string line,
 		Dictionary<string, MermaidNode> nodes,
+		Dictionary<string, MermaidNode> relabelled,
 		List<MermaidEdge> edges,
 		Dictionary<string, string> classAssignments,
 		Stack<(string Id, string Label, List<string> NodeIds, List<MermaidSubgraph> Children, Direction? Dir)> subgraphStack,
@@ -459,7 +469,7 @@ internal static partial class FlowchartParser
 		var remaining = line.Trim();
 		var statement = remaining;
 
-		var (firstIds, rest) = ConsumeNodeGroup(remaining, nodes, classAssignments, subgraphStack, strict ? statement : null);
+		var (firstIds, rest) = ConsumeNodeGroup(remaining, nodes, relabelled, classAssignments, subgraphStack, strict ? statement : null);
 		if (firstIds.Count == 0)
 			return;
 
@@ -507,7 +517,7 @@ internal static partial class FlowchartParser
 			var hasArrowEnd = arrowOp.EndsWith('>');
 			var minLength = 1; // mermaid.js v12: extra dashes (----> vs -->) are visual-only, not layout rank
 
-			var (nextIds, nextRest) = ConsumeNodeGroup(remaining, nodes, classAssignments, subgraphStack, strict ? statement : null);
+			var (nextIds, nextRest) = ConsumeNodeGroup(remaining, nodes, relabelled, classAssignments, subgraphStack, strict ? statement : null);
 			if (nextIds.Count == 0)
 			{
 				if (strict)
@@ -588,12 +598,13 @@ internal static partial class FlowchartParser
 	private static (List<string> Ids, string Remaining) ConsumeNodeGroup(
 		string text,
 		Dictionary<string, MermaidNode> nodes,
+		Dictionary<string, MermaidNode> relabelled,
 		Dictionary<string, string> classAssignments,
 		Stack<(string Id, string Label, List<string> NodeIds, List<MermaidSubgraph> Children, Direction? Dir)> subgraphStack,
 		string? strictStatement = null
 	)
 	{
-		var (firstId, rest) = ConsumeNode(text, nodes, classAssignments, subgraphStack, strictStatement);
+		var (firstId, rest) = ConsumeNode(text, nodes, relabelled, classAssignments, subgraphStack, strictStatement);
 		if (firstId is null)
 			return ([], text);
 
@@ -603,7 +614,7 @@ internal static partial class FlowchartParser
 		while (remaining.StartsWith('&'))
 		{
 			remaining = remaining[1..].Trim();
-			var (nextId, nextRest) = ConsumeNode(remaining, nodes, classAssignments, subgraphStack, strictStatement);
+			var (nextId, nextRest) = ConsumeNode(remaining, nodes, relabelled, classAssignments, subgraphStack, strictStatement);
 			if (nextId is null)
 			{
 				if (strictStatement is not null)
@@ -625,6 +636,7 @@ internal static partial class FlowchartParser
 	private static (string? Id, string Remaining) ConsumeNode(
 		string text,
 		Dictionary<string, MermaidNode> nodes,
+		Dictionary<string, MermaidNode> relabelled,
 		Dictionary<string, string> classAssignments,
 		Stack<(string Id, string Label, List<string> NodeIds, List<MermaidSubgraph> Children, Direction? Dir)> subgraphStack,
 		string? strictStatement = null
@@ -655,7 +667,7 @@ internal static partial class FlowchartParser
 				var label = isMarkdown
 					? MultilineUtils.DecodeEntities(rawLabel[1..^1].Trim().Replace("\\n", "\n"))
 					: MultilineUtils.NormalizeBrTags(rawLabel).Replace("\\n", "\n");
-				RegisterNode(nodes, subgraphStack, new MermaidNode(id, label, shape, isMarkdown));
+				RegisterNode(nodes, relabelled, subgraphStack, new MermaidNode(id, label, shape, isMarkdown));
 				remaining = text[match.Length..];
 				break;
 			}
@@ -670,7 +682,7 @@ internal static partial class FlowchartParser
 				if (nodes.ContainsKey(id))
 					AddToCurrentSubgraph(subgraphStack, id);
 				else
-					RegisterNode(nodes, subgraphStack, new MermaidNode(id, id, NodeShape.Rectangle));
+					RegisterNode(nodes, relabelled, subgraphStack, new MermaidNode(id, id, NodeShape.Rectangle));
 				remaining = text[bareMatch.Length..];
 			}
 		}
@@ -694,11 +706,13 @@ internal static partial class FlowchartParser
 
 	private static void RegisterNode(
 		Dictionary<string, MermaidNode> nodes,
+		Dictionary<string, MermaidNode> relabelled,
 		Stack<(string Id, string Label, List<string> NodeIds, List<MermaidSubgraph> Children, Direction? Dir)> subgraphStack,
 		MermaidNode node
 	)
 	{
-		_ = nodes.TryAdd(node.Id, node);
+		if (!nodes.TryAdd(node.Id, node))
+			relabelled[node.Id] = node;
 		AddToCurrentSubgraph(subgraphStack, node.Id);
 	}
 

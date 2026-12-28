@@ -191,4 +191,42 @@ public class FlowchartParserTests
 		graph.Edges[2].Target.Should().Be("F");
 		graph.Edges[2].Label.Should().Be("x | y");
 	}
+
+	[Test]
+	[Arguments("A --> T\nT[\"Later\"]")]
+	[Arguments("A --> T\nT[\"Later\"] --> B")]
+	[Arguments("A --> T\nsubgraph s\nT[\"Later\"]\nend")]
+	[Arguments("A --> T\nT[\"Later\"]\nT --> B")]
+	public void A_label_after_the_first_mention_of_a_node_is_its_label(string statements)
+	{
+		var graph = MermaidRenderer.Parse($"flowchart LR\n{statements}");
+
+		graph.Nodes["T"].Label.Should().Be("Later");
+		graph.Nodes.Keys.Take(2).Should().Equal("A", "T");
+	}
+
+	[Test]
+	public void The_last_label_and_shape_of_a_node_replace_the_earlier_ones()
+	{
+		var graph = MermaidRenderer.Parse("""
+			flowchart LR
+			  T["`One`"] --> B
+			  T("Two")
+			  B --> T
+			""");
+
+		graph.Nodes["T"].Should().Be(new MermaidNode("T", "Two", NodeShape.Rounded));
+		graph.NodeOrder.Should().Equal("T", "B");
+	}
+
+	[Test]
+	[Arguments("one --> B\none[\"Label\"]\nsubgraph one\nX\nend")]
+	[Arguments("subgraph one\nX\nend\none --> B\none[\"Label\"] --> B")]
+	public void A_later_label_on_the_id_of_a_subgraph_makes_no_node_of_it(string statements)
+	{
+		var graph = MermaidRenderer.Parse($"flowchart LR\n{statements}");
+
+		graph.Nodes.Keys.Should().BeEquivalentTo("B", "X");
+		graph.Subgraphs.Should().ContainSingle().Which.Label.Should().Be("one");
+	}
 }

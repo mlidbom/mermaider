@@ -126,6 +126,14 @@ internal static partial class StateParser
 			}
 		}
 
+		// As in Mermaid, the first description of a state replaces its id, or the shape of a choice or fork, and later ones are added to it
+		void DescribeState(string id, string label)
+		{
+			if (nodes.TryGetValue(id, out var state) && !compositeStateIds.Contains(id))
+				nodes[id] = new MermaidNode(id, state.Label.Length == 0 || state.Label == id ? label : $"{state.Label}\n{label}", NodeShape.Rounded);
+			RegisterStateNode(nodes, compositeStack, new MermaidNode(id, label, NodeShape.Rounded));
+		}
+
 		for (var i = 1; i < lines.Length; i++)
 		{
 			var line = lines[i];
@@ -251,7 +259,7 @@ internal static partial class StateParser
 			{
 				var label = MultilineUtils.NormalizeBrTags(stateAliasMatch.Groups[1].Value);
 				var id = stateAliasMatch.Groups[2].Value;
-				RegisterStateNode(nodes, compositeStack, new MermaidNode(id, label, NodeShape.Rounded));
+				DescribeState(id, label);
 				continue;
 			}
 
@@ -324,7 +332,7 @@ internal static partial class StateParser
 			{
 				var id = stateDescMatch.Groups[1].Value;
 				var label = MultilineUtils.NormalizeBrTags(stateDescMatch.Groups[2].Value.Trim());
-				RegisterStateNode(nodes, compositeStack, new MermaidNode(id, label, NodeShape.Rounded));
+				DescribeState(id, label);
 				continue;
 			}
 
