@@ -381,21 +381,53 @@ public class StateParserTests
 	}
 
 	[Test]
-	public void A_description_before_the_block_of_a_composite_makes_no_state_of_it()
+	[Arguments("C : Described\nstate C {\nX --> Y\n}")]
+	[Arguments("state C {\nX --> Y\n}\nC : Described")]
+	[Arguments("state C {\nC : Described\nX --> Y\n}")]
+	[Arguments("state \"Described\" as C\nstate C {\nX --> Y\n}")]
+	[Arguments("state C {\nX --> Y\n}\nstate \"Described\" as C")]
+	[Arguments("state \"Described\" as C {\nX --> Y\n}")]
+	[Arguments("state C {\nX\n}\nC : Described\nstate C {\nX --> Y\n}")]
+	[Arguments("state C {\nX\n}\nstate \"Described\" as C {\nX --> Y\n}")]
+	public void The_description_of_a_composite_is_its_title_and_makes_no_state_of_it(string statements)
 	{
-		var graph = MermaidRenderer.Parse(
-			"""
-			stateDiagram-v2
-			A --> C
-			C : Described
-			state C {
-				X --> Y
-			}
-			"""
-		);
+		var graph = MermaidRenderer.Parse($"stateDiagram-v2\nA --> C\n{statements}");
 
 		graph.Nodes.Keys.Should().BeEquivalentTo("A", "X", "Y");
-		graph.Subgraphs.Should().ContainSingle().Which.Label.Should().Be("C");
+		var composite = graph.Subgraphs.Should().ContainSingle().Which;
+		composite.Id.Should().Be("C");
+		composite.Label.Should().Be("Described");
+	}
+
+	[Test]
+	[Arguments("state P {\nC : Described\nstate C {\nX --> Y\n}\n}")]
+	[Arguments("state P {\nstate C {\nX --> Y\n}\nstate \"Described\" as C\n}")]
+	[Arguments("state P {\nstate C {\nX --> Y\n}\n}\nC : Described")]
+	public void The_description_of_a_nested_composite_is_its_title(string statements)
+	{
+		var graph = MermaidRenderer.Parse($"stateDiagram-v2\nA --> C\n{statements}");
+
+		graph.Nodes.Keys.Should().BeEquivalentTo("A", "X", "Y");
+		var parent = graph.Subgraphs.Should().ContainSingle().Which;
+		parent.Label.Should().Be("P");
+		parent.Children.Should().ContainSingle().Which.Label.Should().Be("Described");
+	}
+
+	[Test]
+	[Arguments("C : One\nC : Two\nstate C {\nX --> Y\n}", "One")]
+	[Arguments("C : One\nstate C {\nX --> Y\n}\nC : Two", "One")]
+	[Arguments("C : One\nstate \"Two\" as C {\nX --> Y\n}", "Two")]
+	[Arguments("state \"One\" as C {\nX --> Y\n}\nC : Two", "One")]
+	[Arguments("state \"One\" as C {\nX\n}\nstate \"Two\" as C {\nX --> Y\n}", "One")]
+	public void A_composite_with_several_titles_is_drawn_with_that_of_its_block_or_else_the_first(string statements, string title)
+	{
+		foreach (var mode in new[] { ParseMode.Strict, ParseMode.Lenient })
+		{
+			var graph = MermaidRenderer.Parse($"stateDiagram-v2\nA --> C\n{statements}", mode);
+
+			graph.Nodes.Keys.Should().BeEquivalentTo("A", "X", "Y");
+			graph.Subgraphs.Should().ContainSingle().Which.Label.Should().Be(title);
+		}
 	}
 
 	private static IEnumerable<string> AllNodeIds(IReadOnlyList<MermaidSubgraph> subgraphs) =>
