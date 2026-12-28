@@ -335,6 +335,69 @@ public class StateParserTests
 		graph.SubgraphEdgeRedirections.Values.Should().Contain(r => r.TargetSubgraph == "P");
 	}
 
+	[Test]
+	[Arguments("B : Later")]
+	[Arguments("state \"Later\" as B")]
+	[Arguments("state S {\nB : Later\n}")]
+	public void A_description_after_the_first_mention_of_a_state_is_its_label(string statement)
+	{
+		var graph = MermaidRenderer.Parse($"stateDiagram-v2\nA --> B\n{statement}");
+
+		graph.Nodes["B"].Label.Should().Be("Later");
+		graph.NodeOrder.Should().Equal("A", "B");
+	}
+
+	[Test]
+	public void Descriptions_of_the_same_state_are_collected()
+	{
+		var graph = MermaidRenderer.Parse(
+			"""
+			stateDiagram-v2
+			A --> B
+			state "One" as B
+			B : Two
+			B : Three
+			"""
+		);
+
+		graph.Nodes["B"].Label.Should().Be("One\nTwo\nThree");
+	}
+
+	[Test]
+	public void A_choice_that_is_described_is_a_state_but_a_state_does_not_become_a_choice()
+	{
+		var graph = MermaidRenderer.Parse(
+			"""
+			stateDiagram-v2
+			state C <<choice>>
+			A --> C
+			C : Described
+			state A <<choice>>
+			"""
+		);
+
+		graph.Nodes["C"].Should().Be(new MermaidNode("C", "Described", NodeShape.Rounded));
+		graph.Nodes["A"].Should().Be(new MermaidNode("A", "A", NodeShape.Rounded));
+	}
+
+	[Test]
+	public void A_description_before_the_block_of_a_composite_makes_no_state_of_it()
+	{
+		var graph = MermaidRenderer.Parse(
+			"""
+			stateDiagram-v2
+			A --> C
+			C : Described
+			state C {
+				X --> Y
+			}
+			"""
+		);
+
+		graph.Nodes.Keys.Should().BeEquivalentTo("A", "X", "Y");
+		graph.Subgraphs.Should().ContainSingle().Which.Label.Should().Be("C");
+	}
+
 	private static IEnumerable<string> AllNodeIds(IReadOnlyList<MermaidSubgraph> subgraphs) =>
 		subgraphs.SelectMany(sg => sg.NodeIds.Concat(AllNodeIds(sg.Children)));
 }

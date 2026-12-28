@@ -125,6 +125,8 @@ internal static partial class SequenceParser
 				var label = MultilineUtils.NormalizeBrTags(rawLabel);
 				if (actorIds.Add(id))
 					actors.Add(new SequenceActor(id, label, type));
+				else if (actorMatch.Groups[3].Success) // as in Mermaid, a later line without an alias changes nothing
+					actors[actors.FindIndex(a => a.Id == id)] = new SequenceActor(id, label, type);
 				if (boxStack.Count > 0)
 					boxStack.Peek().ActorIds.Add(id);
 				continue;
