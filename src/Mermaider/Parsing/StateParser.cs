@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Mermaider.Models;
 using Mermaider.Text;
@@ -87,6 +88,8 @@ internal static partial class StateParser
 		var compositeStack = new Stack<(string Id, string Label, List<string> NodeIds, List<MermaidSubgraph> Children, Direction? Dir)>();
 		var compositeStateIds = new HashSet<string>();
 		var compositeNodeIdLists = new List<List<string>>();
+		var compositeTitles = new Dictionary<string, string>();
+		var descriptions = new Dictionary<string, string>();
 		var startCount = 0;
 		var endCount = 0;
 		// every [*] in one scope (the diagram or one composite state) is the same start / end node, as in mermaid.js
@@ -126,10 +129,14 @@ internal static partial class StateParser
 			}
 		}
 
-		// As in Mermaid, the first description of a state replaces its id, or the shape of a choice or fork, and later ones are added to it
+		// As in Mermaid, the first description of a state replaces its id, or the shape of a choice or fork, and later ones are added to it.
+		// That of a composite is its title, also where the block of the composite comes later.
 		void DescribeState(string id, string label)
 		{
-			if (nodes.TryGetValue(id, out var state) && !compositeStateIds.Contains(id))
+			_ = descriptions.TryAdd(id, label);
+			if (compositeStateIds.Contains(id))
+				return;
+			if (nodes.TryGetValue(id, out var state))
 				nodes[id] = new MermaidNode(id, state.Label.Length == 0 || state.Label == id ? label : $"{state.Label}\n{label}", NodeShape.Rounded);
 			RegisterStateNode(nodes, compositeStack, new MermaidNode(id, label, NodeShape.Rounded));
 		}
@@ -233,6 +240,8 @@ internal static partial class StateParser
 				var compositeNodeIds = new List<string>();
 				compositeStack.Push((id, label, compositeNodeIds, [], null));
 				compositeNodeIdLists.Add(compositeNodeIds);
+				if (compositeMatch.Groups[1].Success)
+					_ = compositeTitles.TryAdd(id, label);
 				_ = compositeStateIds.Add(id);
 				_ = nodes.Remove(id);
 				continue;
@@ -367,7 +376,11 @@ internal static partial class StateParser
 		{
 			foreach (var nodeIds in compositeNodeIdLists)
 				_ = nodeIds.RemoveAll(compositeStateIds.Contains);
-			subgraphs = SubgraphMerger.Merge(subgraphs);
+			// Mermaid refuses a composite with more than one title or description. Here the first title on a block of it is drawn, or else
+			// its first description.
+			foreach (var (id, description) in descriptions)
+				_ = compositeTitles.TryAdd(id, description);
+			subgraphs = WithTitles(SubgraphMerger.Merge(subgraphs), compositeTitles);
 		}
 
 		// Redirect edges that reference composite state IDs to their entry/exit nodes,
@@ -463,6 +476,12 @@ internal static partial class StateParser
 			if (!current.NodeIds.Contains(id))
 				current.NodeIds.Add(id);
 		}
+	}
+
+	private static List<MermaidSubgraph> WithTitles(IReadOnlyList<MermaidSubgraph> composites, Dictionary<string, string> titles)
+	{
+		RuntimeHelpers.EnsureSufficientExecutionStack();
+		return composites.Select(sg => sg with { Label = titles.GetValueOrDefault(sg.Id, sg.Label), Children = WithTitles(sg.Children, titles) }).ToList();
 	}
 
 	private static void AddComposites(IReadOnlyList<MermaidSubgraph> composites, Dictionary<string, MermaidSubgraph> map)
