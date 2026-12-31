@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> This fork is no longer maintained. Use the original, [nullean/mermaider](https://github.com/nullean/mermaider).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/mermaider-lockup.svg">
